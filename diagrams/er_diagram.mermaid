@@ -1,0 +1,150 @@
+erDiagram
+    USER ||--o| WORKER : "extends"
+    USER ||--o| HIRING_PARTY : "extends"
+    USER ||--o{ KYC : "has"
+    USER ||--o{ NOTIFICATION : "receives"
+    USER ||--o{ MESSAGE : "sends"
+
+    HIRING_PARTY ||--o{ JOB : "posts"
+    JOB }o--|| JOB_CATEGORY : "belongs to"
+    JOB ||--o{ JOB_MATCH : "generates"
+    WORKER ||--o{ JOB_MATCH : "receives"
+    JOB ||--o{ MESSAGE : "has"
+    JOB ||--|| PAYMENT : "has"
+    JOB ||--|| COMPLETION_VERIFICATION : "verified by"
+    JOB ||--o{ RATING : "generates"
+    JOB |o--o| DISPUTE : "may have"
+    WORKER ||--o{ WITHDRAWAL : "requests"
+    WORKER }o--o{ HIRING_PARTY : "CONNECTION"
+
+    USER {
+        string userId PK
+        string phone
+        string language
+        string role
+        string kycStatus
+        date createdAt
+        date dob
+    }
+
+    WORKER {
+        string userId PK "FK -> USER"
+        string name
+        string skills
+        int experience
+        float expectedWage
+        string availability
+        float rating
+        string serviceLocations
+        string bankDetails
+        boolean verifiedBadge
+    }
+
+    HIRING_PARTY {
+        string userId PK "FK -> USER"
+        string accountType
+        string businessName
+        string address
+        float rating
+        string verificationLevel
+        boolean verifiedBadge
+    }
+
+    JOB {
+        string jobId PK
+        string hiringPartyId FK
+        string categoryId FK
+        string title
+        string description
+        float budget
+        string duration
+        string status
+        string location
+        date createdAt
+    }
+
+    JOB_CATEGORY {
+        string categoryId PK
+        string name
+    }
+
+    JOB_MATCH {
+        string matchId PK
+        string jobId FK
+        string workerId FK
+        float matchScore
+        string status
+    }
+
+    MESSAGE {
+        string messageId PK
+        string jobId FK
+        string senderId FK
+        string receiverId FK
+        string content
+        date timestamp
+    }
+
+    PAYMENT {
+        string paymentId PK
+        string jobId FK
+        float amount
+        float platformFee
+        string escrowStatus
+        string status
+        date releaseDate
+    }
+
+    WITHDRAWAL {
+        string withdrawalId PK
+        string workerId FK
+        float amount
+        string status
+        date requestedAt
+    }
+
+    RATING {
+        string ratingId PK
+        string jobId FK
+        string fromUserId FK
+        string toUserId FK
+        int score
+        string comment
+    }
+
+    KYC {
+        string kycId PK
+        string userId FK
+        string documentType
+        string status
+    }
+
+    COMPLETION_VERIFICATION {
+        string verificationId PK
+        string jobId FK
+        string method
+        string qrCode
+        boolean workerConfirmed
+        boolean hiringPartyConfirmed
+    }
+
+    CONNECTION {
+        string connectionId PK
+        string workerId FK
+        string hiringPartyId FK
+        int jobsCompleted
+    }
+
+    NOTIFICATION {
+        string notificationId PK
+        string userId FK
+        string type
+        boolean isRead
+    }
+
+    DISPUTE {
+        string disputeId PK
+        string jobId FK
+        string raisedBy FK
+        string status
+    }

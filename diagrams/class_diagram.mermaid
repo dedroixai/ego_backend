@@ -1,0 +1,190 @@
+classDiagram
+    class User {
+        +String userId
+        +String phone
+        +String language
+        +String role
+        +String kycStatus
+        +Date createdAt
+        +Date dob
+        +register()
+        +login()
+        +updateProfile()
+    }
+
+    class Worker {
+        +String name
+        +List~String~ skills
+        +Int experience
+        +Float expectedWage
+        +String availability
+        +Float rating
+        +List~String~ serviceLocations
+        +String bankDetails
+        +String portfolioUrl
+        +Boolean verifiedBadge
+        +createProfile()
+        +acceptJob()
+        +declineJob()
+        +markJobComplete()
+        +withdrawEarnings()
+    }
+
+    class HiringParty {
+        +String accountType
+        +String businessName
+        +String address
+        +Float rating
+        +String verificationLevel
+        +Boolean verifiedBadge
+        +createProfile()
+        +postJob()
+        +confirmCompletion()
+    }
+
+    class Job {
+        +String jobId
+        +String title
+        +String description
+        +String category
+        +Float budget
+        +String duration
+        +String status
+        +String location
+        +List~String~ images
+        +List~String~ videos
+        +Date createdAt
+        +postJob()
+        +updateStatus()
+    }
+
+    class JobCategory {
+        +String categoryId
+        +String name
+        +Map~String, String~ customFields
+    }
+
+    class JobMatch {
+        +String matchId
+        +String jobId
+        +String workerId
+        +Float matchScore
+        +String status
+    }
+
+    class Message {
+        +String messageId
+        +String jobId
+        +String senderId
+        +String receiverId
+        +String content
+        +List~String~ attachments
+        +Date timestamp
+        +sendMessage()
+    }
+
+    class Payment {
+        +String paymentId
+        +String jobId
+        +Float amount
+        +Float platformFee
+        +String escrowStatus
+        +String status
+        +Date releaseDate
+        +String paymentMethod
+        +releasePayment()
+    }
+
+    class Withdrawal {
+        +String withdrawalId
+        +String workerId
+        +Float amount
+        +String status
+        +Date requestedAt
+        +String type
+    }
+
+    class Rating {
+        +String ratingId
+        +String jobId
+        +String fromUserId
+        +String toUserId
+        +Int score
+        +String comment
+        +Date createdAt
+    }
+
+    class KYC {
+        +String kycId
+        +String userId
+        +String documentType
+        +String documentNumber
+        +String status
+        +Date verifiedAt
+    }
+
+    class CompletionVerification {
+        +String verificationId
+        +String jobId
+        +String method
+        +String qrCode
+        +String otpCode
+        +Boolean workerConfirmed
+        +Boolean hiringPartyConfirmed
+        +Date verifiedAt
+    }
+
+    class Connection {
+        +String connectionId
+        +String workerId
+        +String hiringPartyId
+        +Int jobsCompleted
+        +Date lastHiredDate
+    }
+
+    class Notification {
+        +String notificationId
+        +String userId
+        +String type
+        +String message
+        +Boolean isRead
+        +Date createdAt
+    }
+
+    class Dispute {
+        +String disputeId
+        +String jobId
+        +String raisedBy
+        +String reason
+        +String status
+        +String resolution
+    }
+
+    class Admin {
+        +String adminId
+        +verifyKYC()
+        +manageDispute()
+        +suspendAccount()
+        +monitorTransactions()
+        +manageCategories()
+    }
+
+    User <|-- Worker
+    User <|-- HiringParty
+    User "1" --> "many" KYC : has
+    User "1" --> "many" Notification : receives
+    HiringParty "1" --> "many" Job : posts
+    Job "1" --> "1" JobCategory : belongs to
+    Job "1" --> "many" JobMatch : generates
+    Worker "1" --> "many" JobMatch : receives
+    Job "1" --> "many" Message : has
+    User "1" --> "many" Message : sends
+    Job "1" --> "1" Payment : has
+    Job "1" --> "1" CompletionVerification : verified by
+    Worker "1" --> "many" Withdrawal : requests
+    Job "1" --> "many" Rating : generates
+    Worker "many" --> "many" HiringParty : Connection
+    Job "0..1" --> "0..1" Dispute : may have
+    Admin --> User : manages
+    Admin --> Dispute : resolves
+    Admin --> JobCategory : manages

@@ -1,0 +1,47 @@
+// Firebase Storage security rules (Task 20 Step 3/13).
+//
+// Deploy with: firebase deploy --only storage
+// (requires firebase.json's `storage.rules` field to point here, and a
+// real Firebase project configured - see docs/flutter-development.md's
+// "Firebase setup" section; no `firebase.json` is checked into this repo
+// since Firebase config is project-specific, generated locally per
+// docs/storage-architecture.md).
+//
+// Path structure (docs/storage-architecture.md Step 4):
+//
+//     users/{uid}/profile/{worker|business}/avatar.{jpg|jpeg|png|webp}
+//
+// Public READ (Step 11 - profile images are meant to be seen by other
+// users: a business viewing a worker applicant's photo, a worker viewing
+// a business's logo on a job listing - see docs/storage-architecture.md's
+// "Public vs. private" section for the full reasoning). Write/delete
+// restricted to the Firebase-authenticated owner of {uid} - the SAME uid
+// FastAPI's `get_current_user` derives a token's identity from
+// (docs/authentication.md), so "own this Storage path" and "own this
+// backend profile" are the same identity check, just enforced at two
+// different layers (Storage rules here; FastAPI ownership on the
+// PATCH /workers|businesses/me call that saves the resulting URL).
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/profile/{profileType}/{fileName} {
+      // Step 13 test 4: unauthenticated user cannot upload.
+      // Step 13 test 2/3: User A cannot write to/delete User B's path -
+      // `request.auth.uid == uid` only ever matches the path segment
+      // that is this exact requester's own Firebase UID.
+      allow read: if true;
+
+      allow write: if request.auth != null
+                   && request.auth.uid == uid
+                   && (profileType == 'worker' || profileType == 'business')
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Everything else is denied by default (no matching rule = deny) -
+    // this app never writes anywhere else in the bucket.
+  }
+}

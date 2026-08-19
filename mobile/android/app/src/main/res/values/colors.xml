@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matches AppColors.navy in lib/core/theme/app_colors.dart - keeps the
+     native launch background (shown before the Flutter engine draws its
+     first frame) the same color as the Dart SplashScreen that takes over
+     right after, so there's no white flash in between. -->
+<resources>
+    <color name="launch_background">#FF0B1E3D</color>
+</resources>

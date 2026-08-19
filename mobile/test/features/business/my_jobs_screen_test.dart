@@ -1,0 +1,102 @@
+import 'dart:async';
+
+import 'package:ego_mobile/core/errors/app_exception.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../test_support/test_app.dart';
+
+/// Task 18 Step 17, My Jobs cases (13-16). Reaches `/business/jobs` the
+/// real way: sign in -> Business mode -> "My jobs".
+Future<void> openMyJobs(
+  WidgetTester tester, {
+  required MockBusinessApiService businessApiService,
+  required MockJobApiService jobApiService,
+}) async {
+  await tester.pumpWidget(
+    buildTestApp(firebaseAuth: signedInFirebaseAuth().$1, businessApiService: businessApiService, jobApiService: jobApiService),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Business'));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text('My jobs'));
+  await tester.tap(find.text('My jobs'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('13. My Jobs loading state', (tester) async {
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
+    final jobApiService = fakeEmptyJobApiService();
+    final completer = Completer<List<dynamic>>();
+    when(
+      () => jobApiService.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset')),
+    ).thenAnswer((_) => completer.future);
+
+    await tester.pumpWidget(
+      buildTestApp(firebaseAuth: signedInFirebaseAuth().$1, businessApiService: businessApiService, jobApiService: jobApiService),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Business'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('My jobs'));
+    await tester.tap(find.text('My jobs'));
+    await tester.pump(); // route transition
+    await tester.pump(); // fetch still unresolved
+
+    expect(find.text('Loading your jobs...'), findsOneWidget);
+
+    completer.complete([]);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('14. Empty state guides toward Create job', (tester) async {
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
+    final jobApiService = fakeEmptyJobApiService();
+    when(
+      () => jobApiService.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset')),
+    ).thenAnswer((_) async => []);
+
+    await openMyJobs(tester, businessApiService: businessApiService, jobApiService: jobApiService);
+
+    expect(find.textContaining("haven't posted any jobs"), findsOneWidget);
+    expect(find.text('Create job'), findsOneWidget); // the FAB
+  });
+
+  testWidgets("15. Shows only the business's own jobs, including non-open statuses", (tester) async {
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
+    final jobApiService = fakeEmptyJobApiService();
+    when(() => jobApiService.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset'))).thenAnswer(
+      (_) async => [
+        fakeJobJson(id: 'job-draft', title: 'A draft job', status: 'draft'),
+        fakeJobJson(id: 'job-closed', title: 'A closed job', status: 'closed'),
+      ],
+    );
+
+    await openMyJobs(tester, businessApiService: businessApiService, jobApiService: jobApiService);
+
+    // Proves this reads `GET /jobs/me` (any status), NOT the public
+    // open-only `GET /jobs` listing (Step 8's explicit requirement).
+    expect(find.text('A draft job'), findsOneWidget);
+    expect(find.text('A closed job'), findsOneWidget);
+    expect(find.text('draft'), findsOneWidget);
+    expect(find.text('closed'), findsOneWidget);
+  });
+
+  testWidgets('16. Error state shows retry, never a raw exception', (tester) async {
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
+    final jobApiService = fakeEmptyJobApiService();
+    when(
+      () => jobApiService.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset')),
+    ).thenThrow(const NetworkException());
+
+    await openMyJobs(tester, businessApiService: businessApiService, jobApiService: jobApiService);
+
+    expect(find.text('No internet connection. Check your network and try again.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+}
