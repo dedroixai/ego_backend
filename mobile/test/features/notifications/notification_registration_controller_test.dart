@@ -99,7 +99,7 @@ void main() {
     verifyNever(() => deviceTokenApiService.registerToken(token: any(named: 'token'), platform: any(named: 'platform')));
     // The app itself is still up and showing the real dashboard - not
     // stuck on an error screen because notifications are off.
-    expect(find.text('EGO'), findsOneWidget);
+    expect(find.text('INAIVU'), findsOneWidget);
   });
 
   testWidgets('11. A token refresh event re-registers the new token', (tester) async {

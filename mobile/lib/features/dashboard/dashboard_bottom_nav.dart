@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../routing/route_paths.dart';
 import 'app_mode.dart';
 import 'app_mode_controller.dart';
@@ -57,19 +58,66 @@ class DashboardBottomNav extends ConsumerWidget {
       AppMode.business => const [RoutePaths.dashboard, RoutePaths.businessJobs, RoutePaths.businessProfile],
     };
 
-    return NavigationBar(
-      selectedIndex: 0,
-      destinations: destinations,
-      onDestinationSelected: (index) {
-        if (index == 0) return; // already home
-        // push, not go - this bar is only ever shown ON the dashboard
-        // (see class doc comment), so its destinations are reached FROM
-        // home and need a way back TO it; `go()` replaces the current
-        // route with no history to pop, leaving every destination
-        // screen with no back button and no nav bar of its own to
-        // return with - a real dead end found live, not theoretical.
-        context.push(routesForMode[index]);
-      },
+    // A floating rounded capsule (not an edge-to-edge bar) - Padding gives
+    // it margin from the screen edges/bottom, the outer BoxShadow gives it
+    // lift off the page, and ClipRRect keeps the NavigationBar's own
+    // square corners from poking out past the capsule's rounded ones.
+    // Colors/shapes are overridden locally (not in `app_theme.dart`) since
+    // this is the only `NavigationBar` in the app.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: [
+            BoxShadow(color: AppColors.primary.withValues(alpha: 0.28), blurRadius: 24, offset: const Offset(0, 10)),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(32),
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              navigationBarTheme: NavigationBarThemeData(
+                backgroundColor: AppColors.primary,
+                surfaceTintColor: Colors.transparent,
+                indicatorColor: AppColors.accent,
+                indicatorShape: const StadiumBorder(),
+                elevation: 0,
+                height: 70,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                iconTheme: WidgetStateProperty.resolveWith(
+                  (states) => IconThemeData(
+                    color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.cream.withValues(alpha: 0.6),
+                    size: 22,
+                  ),
+                ),
+                labelTextStyle: WidgetStateProperty.resolveWith(
+                  (states) => TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: states.contains(WidgetState.selected) ? AppColors.cream : AppColors.cream.withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
+            ),
+            child: NavigationBar(
+              selectedIndex: 0,
+              destinations: destinations,
+              onDestinationSelected: (index) {
+                if (index == 0) return; // already home
+                // push, not go - this bar is only ever shown ON the
+                // dashboard (see class doc comment), so its destinations
+                // are reached FROM home and need a way back TO it; `go()`
+                // replaces the current route with no history to pop,
+                // leaving every destination screen with no back button
+                // and no nav bar of its own to return with - a real dead
+                // end found live, not theoretical.
+                context.push(routesForMode[index]);
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

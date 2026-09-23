@@ -8,7 +8,7 @@
          Details), not just development tooling. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="ego_mobile"
+        android:label="Inaivu"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

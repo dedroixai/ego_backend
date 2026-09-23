@@ -63,19 +63,23 @@ class _CategoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppColors.primary : AppColors.surface,
+      color: selected ? AppColors.primary : AppColors.background,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: selected ? null : Border.all(color: AppColors.border, width: 1.2),
+          ),
           child: Text(
             label,
             style: TextStyle(
               color: selected ? AppColors.background : AppColors.textPrimary,
               fontWeight: FontWeight.w600,
-              fontSize: 12,
+              fontSize: 12.5,
             ),
           ),
         ),

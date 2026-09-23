@@ -39,7 +39,7 @@ class RoleSelectionScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Welcome to EGO'), automaticallyImplyLeading: false),
+      appBar: AppBar(title: const Text('Welcome to Inaivu'), automaticallyImplyLeading: false),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

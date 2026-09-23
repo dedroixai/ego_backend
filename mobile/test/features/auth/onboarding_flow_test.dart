@@ -97,7 +97,7 @@ void main() {
     await signIn(tester, auth, authStateController);
 
     expect(find.text('What brings you here?'), findsOneWidget);
-    expect(find.text('Sign in to EGO'), findsNothing);
+    expect(find.text('Sign in to Inaivu'), findsNothing);
   });
 
   testWidgets(
@@ -150,7 +150,7 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      expect(find.text('EGO'), findsOneWidget);
+      expect(find.text('INAIVU'), findsOneWidget);
       expect(find.text('Identity verification'), findsNothing);
     },
   );
@@ -199,7 +199,7 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: auth, workerApiService: workerApiService));
     await signIn(tester, auth, authStateController);
 
-    expect(find.text('EGO'), findsOneWidget);
+    expect(find.text('INAIVU'), findsOneWidget);
     expect(find.text('What brings you here?'), findsNothing);
   });
 }

@@ -22,7 +22,6 @@ import 'auth_indicator.dart';
 import 'dashboard_bottom_nav.dart';
 import 'dashboard_location_title.dart';
 import 'mode_switch.dart';
-import 'promo_banner.dart';
 
 /// The app's entry landing screen (Task 16) - `/dashboard` is
 /// [RoutePaths.dashboard] and the router's `initialLocation`
@@ -34,8 +33,11 @@ import 'promo_banner.dart';
 ///
 /// Layout:
 ///   Top:  location title bar, notifications/profile actions
-///   Body: a small "sign in" notice (only if signed out) -> the blended
-///         mode-switch + search card -> mode-dependent content
+///   Body: a small "sign in" notice (only if signed out) -> the search
+///         bar (the most important action, so it's given top billing,
+///         not buried inside a colored panel) -> the Worker/Business
+///         segmented switch -> a short orange promo card -> mode-
+///         dependent content
 ///   Bottom: mode-dependent navigation (`DashboardBottomNav`)
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -47,6 +49,11 @@ class DashboardScreen extends ConsumerWidget {
     final isSignedIn = authState.isAuthenticated;
 
     return Scaffold(
+      // The bottom nav is a floating capsule with transparent margins
+      // around it (see DashboardBottomNav), not an edge-to-edge bar - the
+      // body needs to extend behind it so page content, not a flat
+      // Scaffold background, shows through those margins.
+      extendBody: true,
       appBar: AppBar(
         toolbarHeight: 64,
         title: const DashboardLocationTitle(),
@@ -69,7 +76,12 @@ class DashboardScreen extends ConsumerWidget {
           onRefresh: () => ref.read(jobListProvider.notifier).refresh(),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            // Extra bottom padding clears the floating nav capsule
+            // (~86px tall including its own margin) so the last card in
+            // the list never sits underneath it. Horizontal padding is a
+            // deliberately smaller 20 (not AppSpacing.lg's 24) - a live
+            // design pass specified 20 as this screen's edge margin.
+            padding: const EdgeInsets.fromLTRB(20, AppSpacing.lg, 20, AppSpacing.lg + 86),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -81,51 +93,30 @@ class DashboardScreen extends ConsumerWidget {
                   Align(alignment: Alignment.centerLeft, child: _SignInNotice(mode: mode)),
                   const SizedBox(height: AppSpacing.sm),
                 ],
-                // ONE shared panel for the switch, search bar, ad space,
-                // and promo chips (Worker mode) - matching the reference
-                // UI, where all of these sit on a single continuous
-                // color-blocked background (its blue), not as separate
-                // cards with page-level gaps between them. Ours uses
-                // `orange` for that shared background - AdSpaceBanner
-                // switches to a cream fill (see its own file) so it still
-                // reads as an independent card floating on top, rather
-                // than disappearing into an identically-colored parent.
-                // See ModeSwitch's doc comment for why it doesn't round
-                // its own corners here.
+                // The search bar is one of the most important actions on
+                // this screen, so it gets top billing in the plain white
+                // canvas - not buried inside a colored panel below a
+                // mode switch, which a live design pass flagged as
+                // undercutting its prominence.
+                mode == AppMode.worker ? const JobSearchBar() : const WorkerSearchBar(),
+                const SizedBox(height: AppSpacing.md),
+                const ModeSwitch(),
+                const SizedBox(height: AppSpacing.lg),
+                // A short orange card (not a large color-blocked
+                // background) - orange is for emphasis on this one promo
+                // slot, not real estate. Padding here is intentionally
+                // tight (14, not AppSpacing.lg) since `AdSpaceBanner`
+                // already carries its own generous internal padding.
                 Container(
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppColors.orange,
                     borderRadius: BorderRadius.circular(24),
-                    // Plain neutral shadow, not orange-tinted - a
-                    // colored glow behind a panel that's mostly
-                    // black/cream (Business mode, where ModeSwitch is
-                    // the only content) read as a mismatched artifact
-                    // rather than a shadow, found from a live screenshot.
                     boxShadow: [
                       BoxShadow(color: AppColors.primary.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4)),
                     ],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const ModeSwitch(),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, 0),
-                          child: mode == AppMode.worker ? const JobSearchBar() : const WorkerSearchBar(),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, 0),
-                          child: AdSpaceBanner(mode: mode),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, AppSpacing.md),
-                          child: Align(alignment: Alignment.centerLeft, child: PromoBanner()),
-                        ),
-                      ],
-                    ),
-                  ),
+                  child: AdSpaceBanner(mode: mode),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 switch (mode) {
@@ -164,9 +155,12 @@ class _SignInNotice extends StatelessWidget {
             children: [
               const Icon(Icons.info_outline, size: 16, color: AppColors.accent),
               const SizedBox(width: 6),
-              Text(
-                mode == AppMode.worker ? 'Sign in to apply for jobs' : 'Sign in to post jobs',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              Flexible(
+                child: Text(
+                  mode == AppMode.worker ? 'Sign in to apply for jobs' : 'Sign in to post jobs',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               const SizedBox(width: 4),
               const Icon(Icons.chevron_right, size: 16),

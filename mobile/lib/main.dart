@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,6 +17,24 @@ import 'routing/app_router.dart';
 /// own `BuildContext`, since a push can arrive while literally any screen
 /// is showing.
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
+/// Without this, Flutter's default web/desktop `ScrollBehavior` only
+/// treats touch drags as scroll gestures - a mouse click-and-drag over
+/// list content does nothing, and the only way to scroll with a mouse is
+/// to grab the thin scrollbar thumb at the right edge (the "scroll only
+/// works on the right side" bug). Adding `mouse`/`trackpad` here makes
+/// click-and-drag (and trackpad swipes) scroll everywhere, matching
+/// native browser/desktop behavior.
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.unknown,
+  };
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,9 +77,10 @@ class EgoApp extends ConsumerWidget {
     final isInitializing = ref.watch(authStateProvider).isInitializing;
 
     return MaterialApp.router(
-      title: 'EGO',
+      title: 'Inaivu',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      scrollBehavior: _AppScrollBehavior(),
       routerConfig: router,
       scaffoldMessengerKey: scaffoldMessengerKey,
       builder: (context, child) {
@@ -71,7 +91,27 @@ class EgoApp extends ConsumerWidget {
         // Directionality) rather than a separate app shell.
         return PushNotificationListener(
           scaffoldMessengerKey: scaffoldMessengerKey,
-          child: isInitializing ? const SplashScreen() : child!,
+          // A cross-fade (not an instant swap) between the splash and the
+          // real app - `switchInCurve`/`switchOutCurve` are asymmetric
+          // (fade out faster than the incoming content fades+scales in)
+          // so the handoff reads as one continuous motion rather than a
+          // flicker. Each side needs a distinct `Key` for AnimatedSwitcher
+          // to recognize this as a child change worth animating at all.
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 450),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (widget, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween(begin: 0.98, end: 1.0).animate(animation),
+                child: widget,
+              ),
+            ),
+            child: isInitializing
+                ? const SplashScreen(key: ValueKey('splash'))
+                : KeyedSubtree(key: const ValueKey('app'), child: child!),
+          ),
         );
       },
     );

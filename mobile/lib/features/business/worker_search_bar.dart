@@ -62,6 +62,12 @@ class _WorkerSearchBarState extends ConsumerState<WorkerSearchBar> {
                   setState(() {});
                 },
               ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: AppColors.accent, width: 2),
+        ),
       ),
       onTapOutside: (_) => FocusScope.of(context).unfocus(),
     );

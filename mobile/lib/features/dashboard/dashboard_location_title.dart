@@ -9,7 +9,7 @@ import 'device_location_controller.dart';
 /// (via [DeviceLocationController]), not the static "EGO" wordmark this
 /// replaced. `AsyncData(null)` (permission denied/location off/geocoding
 /// came back empty) and `AsyncError` (a genuinely unexpected exception)
-/// both render the same neutral "Location unavailable" state.
+/// both render the same neutral "Set your location" state.
 ///
 /// Tapping (in any state) opens [_LocationDialog] - "use current
 /// location" (re-resolves from the device) or type a city manually
@@ -58,15 +58,26 @@ class DashboardLocationTitle extends ConsumerWidget {
                       const Icon(Icons.keyboard_arrow_down, size: 18),
                     ],
                   ),
-                  const Text('EGO', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  const Text('INAIVU', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
                 ],
+                // "Set your location" (not "Location unavailable") - the
+                // common case here is simply that the user hasn't picked
+                // one yet (permission not granted, or denied once), not
+                // an error condition, so the copy shouldn't read as one.
+                // The trailing chevron makes this tappable state visually
+                // consistent with the resolved-location row above.
                 _ => const [
-                  Text(
-                    'Location unavailable',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Set your location',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Icon(Icons.keyboard_arrow_down, size: 18),
+                    ],
                   ),
-                  Text('Tap to set location', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
                 ],
               },
             ),

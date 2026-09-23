@@ -1,11 +1,11 @@
 {
-    "name": "ego_mobile",
-    "short_name": "ego_mobile",
+    "name": "Inaivu",
+    "short_name": "Inaivu",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0D0D10",
+    "theme_color": "#0D0D10",
+    "description": "Inaivu - People work together. A gig-work marketplace app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

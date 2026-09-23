@@ -135,7 +135,7 @@ void main() {
     await tester.tap(find.text('Apply for this job'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
   });
 
   testWidgets('7. Authenticated Worker can submit application', (tester) async {
@@ -366,7 +366,7 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => firebaseAuth.signOut()).called(1);
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
   });
 
   testWidgets('Step 15: the back button returns to the Jobs list, not out of the app', (tester) async {

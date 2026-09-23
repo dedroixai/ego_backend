@@ -16,7 +16,7 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: signedOutFirebaseAuth()));
     await tester.pumpAndSettle();
 
-    expect(find.text('EGO'), findsOneWidget);
+    expect(find.text('INAIVU'), findsOneWidget);
     expect(find.text('Sign in'), findsWidgets); // shown because signed out (app bar + inline CTA)
   });
 
@@ -28,7 +28,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Browse jobs'), findsOneWidget); // JobsScreen's AppBar title
-    expect(find.text('Sign in to EGO'), findsNothing); // never asked to sign in for a public route
+    expect(find.text('Sign in to Inaivu'), findsNothing); // never asked to sign in for a public route
   });
 
   testWidgets('tapping a protected nav item while signed out redirects to sign-in', (tester) async {
@@ -38,7 +38,7 @@ void main() {
     await tester.tap(find.text('Applications')); // Worker mode's protected bottom-nav destination
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
   });
 
   testWidgets('switching Worker -> Business mode changes the visible navigation/content', (tester) async {

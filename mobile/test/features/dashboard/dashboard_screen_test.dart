@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:ego_mobile/core/errors/app_exception.dart';
+import 'package:ego_mobile/widgets/feedback/skeleton_job_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -14,9 +15,9 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: signedOutFirebaseAuth()));
     await tester.pumpAndSettle();
 
-    expect(find.text('EGO'), findsOneWidget);
+    expect(find.text('INAIVU'), findsOneWidget);
     // No forced navigation to a sign-in screen happened.
-    expect(find.text('Sign in to EGO'), findsNothing);
+    expect(find.text('Sign in to Inaivu'), findsNothing);
   });
 
   testWidgets('2. Worker mode is displayed (the default)', (tester) async {
@@ -107,7 +108,9 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: signedOutFirebaseAuth(), jobApiService: jobApiService));
     await tester.pump(); // one frame - the fetch hasn't resolved yet
 
-    expect(find.text('Loading jobs...'), findsOneWidget);
+    // Skeleton job cards (not a bare spinner+text) - see SkeletonJobList's
+    // doc comment.
+    expect(find.byType(SkeletonJobList), findsOneWidget);
 
     completer.complete([]);
     await tester.pumpAndSettle();
@@ -147,7 +150,7 @@ void main() {
     await tester.tap(find.text('Profile')); // Worker mode's protected bottom-nav destination
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
   });
 
   testWidgets('10a. Authenticated user with a Worker profile sees real worker capabilities', (tester) async {

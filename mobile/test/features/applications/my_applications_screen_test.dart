@@ -60,7 +60,7 @@ void main() {
     await tester.tap(find.text('Applications'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
     expect(find.text('My applications'), findsNothing);
   });
 

@@ -1,6 +1,7 @@
-# EGO Mobile
+# Inaivu Mobile
 
-The EGO gig-work marketplace's Flutter client. Talks to the FastAPI
+The Inaivu gig-work marketplace's Flutter client (package name `ego_mobile`,
+unchanged internally through the rebrand). Talks to the FastAPI
 backend in `../backend/` - never directly to Supabase.
 
 - Architecture, state management, data flow, auth flow, mode flow:

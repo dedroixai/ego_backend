@@ -58,7 +58,7 @@ void main() {
       buildTestApp(firebaseAuth: signedOutFirebaseAuth(), notificationService: notificationService),
     );
     await tester.pumpAndSettle();
-    expect(find.text('EGO'), findsOneWidget); // starts on the dashboard
+    expect(find.text('INAIVU'), findsOneWidget); // starts on the dashboard
 
     tapController.add(
       const RemoteMessage(data: {'type': 'APPLICATION_ACCEPTED', 'entity_type': 'job_match', 'entity_id': 'match-1'}),
@@ -70,7 +70,7 @@ void main() {
     // redirect-and-return kicks in exactly like any other protected-route
     // attempt (Task 15/17) - proving the tap really did trigger real
     // navigation, not a no-op.
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
   });
 
   testWidgets('14. A notification that launched the app from terminated navigates via getInitialMessage', (
@@ -90,6 +90,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to EGO'), findsOneWidget); // navigated to the protected route, then redirected
+    expect(find.text('Sign in to Inaivu'), findsOneWidget); // navigated to the protected route, then redirected
   });
 }

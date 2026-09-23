@@ -8,7 +8,7 @@ import '../../routing/route_paths.dart';
 import '../../widgets/cards/job_card.dart';
 import '../../widgets/feedback/empty_state.dart';
 import '../../widgets/feedback/error_state.dart';
-import '../../widgets/feedback/loading_indicator.dart';
+import '../../widgets/feedback/skeleton_job_list.dart';
 import 'job_list_controller.dart';
 
 /// Renders [jobListProvider]'s current state (Task 16 Step 9/13) -
@@ -31,10 +31,10 @@ class JobListView extends ConsumerWidget {
     final jobsState = ref.watch(jobListProvider);
 
     return jobsState.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-        child: LoadingIndicator(message: 'Loading jobs...'),
-      ),
+      // 2-3 skeleton cards (not a bare spinner) - the dashboard preview
+      // (`limit`) only ever shows a few anyway, so 3 is also a
+      // reasonable skeleton count for the full `/jobs` list.
+      loading: () => SkeletonJobList(count: limit == null ? 3 : limit!.clamp(1, 3)),
       error: (error, _) => Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
         child: ErrorState(

@@ -175,28 +175,42 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             constraints: const BoxConstraints(maxWidth: 400),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: _verificationId == null
-                  ? _PhoneNumberStep(
-                      formKey: _phoneFormKey,
-                      phoneController: _phoneController,
-                      isLoading: isLoading,
-                      errorMessage: errorMessage,
-                      phoneValidator: (value) =>
-                          (value == null || !_phoneRegExp.hasMatch(value.trim()))
-                          ? 'Enter a valid phone number (e.g. +919876543210)'
-                          : null,
-                      onSubmit: _sendCode,
-                    )
-                  : _OtpStep(
-                      formKey: _otpFormKey,
-                      otpController: _otpController,
-                      phoneNumber: _phoneController.text.trim(),
-                      isLoading: isLoading,
-                      errorMessage: errorMessage,
-                      onSubmit: _verifyCode,
-                      onEditPhoneNumber: isLoading ? null : _editPhoneNumber,
-                      onResend: isLoading ? null : _requestCode,
-                    ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The one branding moment outside the splash - a real
+                  // sign-in/account-creation screen (see class doc
+                  // comment) earns a bit more than the small "INAIVU"
+                  // dashboard subtitle.
+                  Center(
+                    child: Image.asset('assets/images/logo.png', height: 72, fit: BoxFit.contain),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _verificationId == null
+                      ? _PhoneNumberStep(
+                          formKey: _phoneFormKey,
+                          phoneController: _phoneController,
+                          isLoading: isLoading,
+                          errorMessage: errorMessage,
+                          phoneValidator: (value) =>
+                              (value == null || !_phoneRegExp.hasMatch(value.trim()))
+                              ? 'Enter a valid phone number (e.g. +919876543210)'
+                              : null,
+                          onSubmit: _sendCode,
+                        )
+                      : _OtpStep(
+                          formKey: _otpFormKey,
+                          otpController: _otpController,
+                          phoneNumber: _phoneController.text.trim(),
+                          isLoading: isLoading,
+                          errorMessage: errorMessage,
+                          onSubmit: _verifyCode,
+                          onEditPhoneNumber: isLoading ? null : _editPhoneNumber,
+                          onResend: isLoading ? null : _requestCode,
+                        ),
+                ],
+              ),
             ),
           ),
         ),
@@ -235,7 +249,7 @@ class _PhoneNumberStep extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Sign in to EGO', style: Theme.of(context).textTheme.headlineMedium),
+          Text('Sign in to Inaivu', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: AppSpacing.sm),
           Text(
             "Enter your phone number and we'll text you a code. New here? "

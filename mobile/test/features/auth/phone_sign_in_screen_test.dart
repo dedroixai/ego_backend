@@ -58,7 +58,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Phone number'), findsOneWidget);
   });
 
@@ -148,8 +148,8 @@ void main() {
 
     // Explicit navigation on success lands on the dashboard immediately -
     // proves the tap really drove real sign-in, not a no-op.
-    expect(find.text('EGO'), findsOneWidget);
-    expect(find.text('Sign in to EGO'), findsNothing);
+    expect(find.text('INAIVU'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsNothing);
   });
 
   testWidgets('6. an incorrect code shows a clean error and keeps the verification ID for a retry', (tester) async {
@@ -192,7 +192,7 @@ void main() {
     await tester.tap(find.text('Wrong number?'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
   });
 
   testWidgets('8. "Resend code" requests a new SMS for the same number', (tester) async {
@@ -239,7 +239,7 @@ void main() {
 
     await tester.tap(find.text('Applications')); // protected -> redirected to sign-in
     await tester.pumpAndSettle();
-    expect(find.text('Sign in to EGO'), findsOneWidget);
+    expect(find.text('Sign in to Inaivu'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Phone number'), '+919876543210');
     await tester.tap(find.text('Send code'));

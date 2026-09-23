@@ -51,7 +51,7 @@ class KycPlaceholderScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      "We'll ask you to verify your identity (KYC) soon to build trust on EGO. "
+                      "We'll ask you to verify your identity (KYC) soon to build trust on Inaivu. "
                       "This isn't required yet - you can continue and complete it later.",
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium,

@@ -361,7 +361,23 @@ class TestApp extends ConsumerWidget {
       builder: (context, child) {
         return PushNotificationListener(
           scaffoldMessengerKey: _testScaffoldMessengerKey,
-          child: isInitializing ? const SplashScreen() : child!,
+          // Mirrors main.dart's AnimatedSwitcher exactly - see its
+          // comment for why.
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 450),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (widget, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween(begin: 0.98, end: 1.0).animate(animation),
+                child: widget,
+              ),
+            ),
+            child: isInitializing
+                ? const SplashScreen(key: ValueKey('splash'))
+                : KeyedSubtree(key: const ValueKey('app'), child: child!),
+          ),
         );
       },
     );
