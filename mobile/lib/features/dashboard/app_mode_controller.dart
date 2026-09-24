@@ -19,3 +19,18 @@ class AppModeController extends Notifier<AppMode> {
 }
 
 final appModeProvider = NotifierProvider<AppModeController, AppMode>(AppModeController.new);
+
+/// Whether the user explicitly picked "I want work" / "I want to hire" on
+/// the welcome screen this session. When they did, a brand-new user's
+/// onboarding goes straight to the matching profile setup after OTP
+/// (the redesign's flow); when they didn't (e.g. tapped "Sign in"
+/// directly), the role-selection step is still shown. In-memory only,
+/// same as [AppModeController].
+class RoleChosenController extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void markChosen() => state = true;
+}
+
+final roleChosenProvider = NotifierProvider<RoleChosenController, bool>(RoleChosenController.new);

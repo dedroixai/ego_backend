@@ -16,13 +16,16 @@ Future<void> openJobManagement(
   required String jobTitle,
 }) async {
   await tester.pumpWidget(
-    buildTestApp(firebaseAuth: signedInFirebaseAuth().$1, businessApiService: businessApiService, jobApiService: jobApiService),
+    buildTestApp(
+      firebaseAuth: signedInFirebaseAuth().$1,
+      businessApiService: businessApiService,
+      jobApiService: jobApiService,
+    ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Business'));
+  await tester.tap(find.text('Hire workers'));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('My jobs'));
-  await tester.tap(find.text('My jobs'));
+  await tester.tap(find.byTooltip('Applicants'));
   await tester.pumpAndSettle();
   await tester.tap(find.text(jobTitle));
   await tester.pumpAndSettle();
@@ -30,7 +33,12 @@ Future<void> openJobManagement(
 
 MockJobApiService jobApiServiceListing(Map<String, dynamic> job) {
   final service = fakeEmptyJobApiService();
-  when(() => service.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset'))).thenAnswer((_) async => [job]);
+  when(
+    () => service.listMyJobs(
+      limit: any(named: 'limit'),
+      offset: any(named: 'offset'),
+    ),
+  ).thenAnswer((_) async => [job]);
   when(() => service.getJob(job['job_id'] as String)).thenAnswer((_) async => job);
   return service;
 }
@@ -41,18 +49,26 @@ void main() {
     when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
     final job = fakeJobJson(id: 'job-1', title: 'Fix leaking pipe', status: 'draft');
     final jobApiService = fakeEmptyJobApiService();
-    when(() => jobApiService.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset'))).thenAnswer((_) async => [job]);
+    when(
+      () => jobApiService.listMyJobs(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => [job]);
     final completer = Completer<Map<String, dynamic>>();
     when(() => jobApiService.getJob('job-1')).thenAnswer((_) => completer.future);
 
     await tester.pumpWidget(
-      buildTestApp(firebaseAuth: signedInFirebaseAuth().$1, businessApiService: businessApiService, jobApiService: jobApiService),
+      buildTestApp(
+        firebaseAuth: signedInFirebaseAuth().$1,
+        businessApiService: businessApiService,
+        jobApiService: jobApiService,
+      ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Business'));
+    await tester.tap(find.text('Hire workers'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('My jobs'));
-    await tester.tap(find.text('My jobs'));
+    await tester.tap(find.byTooltip('Applicants'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pump(); // route transition
@@ -70,9 +86,14 @@ void main() {
     final job = fakeJobJson(id: 'job-1', title: 'Fix leaking pipe', status: 'draft');
     final jobApiService = jobApiServiceListing(job);
 
-    await openJobManagement(tester, businessApiService: businessApiService, jobApiService: jobApiService, jobTitle: 'Fix leaking pipe');
+    await openJobManagement(
+      tester,
+      businessApiService: businessApiService,
+      jobApiService: jobApiService,
+      jobTitle: 'Fix leaking pipe',
+    );
 
-    expect(find.text('Publish (Open)'), findsOneWidget);
+    expect(find.text('Publish job'), findsOneWidget);
     expect(find.text('Close job'), findsOneWidget);
   });
 
@@ -82,10 +103,15 @@ void main() {
     final job = fakeJobJson(id: 'job-1', title: 'Fix leaking pipe', status: 'open');
     final jobApiService = jobApiServiceListing(job);
 
-    await openJobManagement(tester, businessApiService: businessApiService, jobApiService: jobApiService, jobTitle: 'Fix leaking pipe');
+    await openJobManagement(
+      tester,
+      businessApiService: businessApiService,
+      jobApiService: jobApiService,
+      jobTitle: 'Fix leaking pipe',
+    );
 
     expect(find.text('Close job'), findsOneWidget);
-    expect(find.text('Publish (Open)'), findsNothing);
+    expect(find.text('Publish job'), findsNothing);
   });
 
   testWidgets('20. A closed job offers no lifecycle transitions (terminal)', (tester) async {
@@ -94,10 +120,15 @@ void main() {
     final job = fakeJobJson(id: 'job-1', title: 'Fix leaking pipe', status: 'closed');
     final jobApiService = jobApiServiceListing(job);
 
-    await openJobManagement(tester, businessApiService: businessApiService, jobApiService: jobApiService, jobTitle: 'Fix leaking pipe');
+    await openJobManagement(
+      tester,
+      businessApiService: businessApiService,
+      jobApiService: jobApiService,
+      jobTitle: 'Fix leaking pipe',
+    );
 
     expect(find.text('Close job'), findsNothing);
-    expect(find.text('Publish (Open)'), findsNothing);
+    expect(find.text('Publish job'), findsNothing);
     expect(find.text('Change status'), findsNothing);
   });
 
@@ -111,10 +142,15 @@ void main() {
     final job = fakeJobJson(id: 'job-1', title: 'Fix leaking pipe', status: 'draft');
     final jobApiService = jobApiServiceListing(job);
 
-    await openJobManagement(tester, businessApiService: businessApiService, jobApiService: jobApiService, jobTitle: 'Fix leaking pipe');
+    await openJobManagement(
+      tester,
+      businessApiService: businessApiService,
+      jobApiService: jobApiService,
+      jobTitle: 'Fix leaking pipe',
+    );
 
     expect(find.text("You don't have permission to manage this job."), findsOneWidget);
-    expect(find.text('Publish (Open)'), findsNothing);
+    expect(find.text('Publish job'), findsNothing);
     expect(find.text('Edit job'), findsNothing);
   });
 
@@ -125,7 +161,12 @@ void main() {
     job['description'] = 'Kitchen sink is leaking badly.';
     final jobApiService = jobApiServiceListing(job);
 
-    await openJobManagement(tester, businessApiService: businessApiService, jobApiService: jobApiService, jobTitle: 'Fix leaking pipe');
+    await openJobManagement(
+      tester,
+      businessApiService: businessApiService,
+      jobApiService: jobApiService,
+      jobTitle: 'Fix leaking pipe',
+    );
     await tester.tap(find.text('Edit job'));
     await tester.pumpAndSettle();
 

@@ -8,23 +8,21 @@ import '../../test_support/test_app.dart';
 
 /// Task 20 Step 17, Worker cases (1-7). Every test reaches
 /// `/worker/profile` the real way: sign in (Worker is the default mode,
-/// no mode switch needed) -> tap "My worker profile".
+/// no mode switch needed) -> tap the nav's Profile tab.
 Future<void> openWorkerProfile(
   WidgetTester tester, {
   required MockWorkerApiService workerApiService,
   required MockStorageService storageService,
 }) async {
   await tester.pumpWidget(
-    buildTestApp(firebaseAuth: signedInFirebaseAuth().$1, workerApiService: workerApiService, storageService: storageService),
+    buildTestApp(
+      firebaseAuth: signedInFirebaseAuth().$1,
+      workerApiService: workerApiService,
+      storageService: storageService,
+    ),
   );
   await tester.pumpAndSettle();
-  // The dashboard's ad-space banner made "My worker profile" fall below
-  // the default test viewport's fold - scroll it into view first (a real
-  // user would just scroll down too; this isn't a widget that should be
-  // findable-but-untappable).
-  await tester.ensureVisible(find.text('My worker profile'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('My worker profile'));
+  await tester.tap(find.byTooltip('Profile')); // the floating nav's Profile tab
   await tester.pumpAndSettle();
 }
 
@@ -37,7 +35,6 @@ void main() {
     registerFallbackValue(fakePickedImageFile());
   });
 
-
   testWidgets('1. View profile without image shows a placeholder, not a broken image', (tester) async {
     final workerApiService = MockWorkerApiService();
     when(() => workerApiService.getMyProfile()).thenAnswer((_) async => fakeWorkerJson());
@@ -45,7 +42,7 @@ void main() {
 
     await openWorkerProfile(tester, workerApiService: workerApiService, storageService: storageService);
 
-    expect(find.byIcon(Icons.person), findsOneWidget); // ProfileAvatarPicker's default placeholder
+    expect(find.text('JD'), findsOneWidget); // initials placeholder for "Jane Doe"
     expect(find.byType(Image), findsNothing);
   });
 
@@ -148,16 +145,16 @@ void main() {
     // immediately (see test 2's identical comment). Bounded pumps
     // throughout instead.
     await tester.pumpWidget(
-      buildTestApp(firebaseAuth: signedInFirebaseAuth().$1, workerApiService: workerApiService, storageService: storageService),
+      buildTestApp(
+        firebaseAuth: signedInFirebaseAuth().$1,
+        workerApiService: workerApiService,
+        storageService: storageService,
+      ),
     );
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    // The dashboard's ad-space banner made this fall below the default
-    // test viewport's fold - see openWorkerProfile's identical comment.
-    await tester.ensureVisible(find.text('My worker profile'));
-    await tester.pump();
-    await tester.tap(find.text('My worker profile'));
+    await tester.tap(find.byTooltip('Profile'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -285,7 +282,11 @@ void main() {
     // Uploaded with THIS signed-in user's own Firebase UID and the
     // correct owner scope - never a different/guessed uid (Step 14).
     verify(
-      () => storageService.uploadProfileImage(firebaseUid: 'test-uid', owner: ProfileImageOwner.worker, file: any(named: 'file')),
+      () => storageService.uploadProfileImage(
+        firebaseUid: 'test-uid',
+        owner: ProfileImageOwner.worker,
+        file: any(named: 'file'),
+      ),
     ).called(1);
     verify(
       () => workerApiService.updateMyProfile(

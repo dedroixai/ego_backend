@@ -1,34 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/app_spacing.dart';
+import '../../widgets/inaivu/inaivu_bottom_nav.dart';
+import '../../widgets/inaivu/inaivu_kit.dart';
+import '../dashboard/worker_home.dart';
 import 'job_list_controller.dart';
 import 'job_list_view.dart';
+import 'job_search_bar.dart';
 
-/// `GET /api/v1/jobs`, full list (Task 16 Step 9/10) - public, reachable
-/// with no sign-in. The dashboard's job-discovery preview
-/// (`DashboardScreen`) and this screen share the same
-/// [jobListProvider] state, so navigating here after seeing the preview
-/// doesn't re-fetch or show a different result. Job Details
-/// (`/jobs/:id`) stays a placeholder - explicitly deferred to the next
-/// task (Step 10's own instruction).
+/// `/jobs` - every open job, searchable and filterable by category. The
+/// worker's "Jobs" tab and the home screen's "See all".
 class JobsScreen extends ConsumerWidget {
   const JobsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(jobListProvider);
+    final filtered = ref.read(jobListProvider.notifier).selectedCategoryId != null;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Browse jobs')),
+      extendBody: true,
       body: SafeArea(
+        bottom: false,
         child: RefreshIndicator(
           onRefresh: () => ref.read(jobListProvider.notifier).refresh(),
-          child: SingleChildScrollView(
+          child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: const JobListView(),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
+            children: [
+              const AccentHeadline('Browse jobs'),
+              const SizedBox(height: 18),
+              SearchWithFilter(
+                field: const JobSearchBar(),
+                filterActive: filtered,
+                onFilter: () => showJobFilterSheet(context, ref),
+              ),
+              const SizedBox(height: 18),
+              const JobListView(shrinkWrap: true),
+            ],
           ),
         ),
       ),
+      bottomNavigationBar: const InaivuBottomNav(current: NavTab.jobs),
     );
   }
 }

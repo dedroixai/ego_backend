@@ -3,6 +3,12 @@
 /// path typo is a compile error, not a silent dead link.
 abstract final class RoutePaths {
   // Public
+  //
+  // `welcome` is the redesign's "Work today. Hire today." role picker -
+  // the first thing a signed-out launch shows (after the splash). Picking
+  // a role there lands on the public dashboard as a guest; it never
+  // requires sign-in.
+  static const welcome = '/welcome';
   static const dashboard = '/dashboard';
   static const jobs = '/jobs';
   static const jobDetail = '/jobs/:jobId';
@@ -25,11 +31,17 @@ abstract final class RoutePaths {
   // already have a profile never see any of this (they go straight
   // there, same as today).
   static const roleSelection = '/onboarding/role';
+  // "See jobs close to home" - shown after OTP when no location has been
+  // resolved yet; its `redirect` is the next onboarding step.
+  static const locationPermission = '/onboarding/location';
   static const kyc = '/onboarding/kyc';
 
   // Protected - Worker
   static const workerProfile = '/worker/profile';
   static const applications = '/applications';
+  // "Application sent" confirmation, reached right after a successful apply.
+  static const applicationSent = '/applications/sent/:jobId';
+  static String applicationSentPath(String jobId) => '/applications/sent/$jobId';
 
   // Protected - Notifications (Task 21)
   static const notifications = '/notifications';
@@ -71,6 +83,7 @@ abstract final class RoutePaths {
     businessJobs,
     notifications,
     roleSelection,
+    locationPermission,
     kyc,
   ];
 
@@ -81,5 +94,5 @@ abstract final class RoutePaths {
   /// concrete path under either prefix is business-management-only
   /// (there's nothing public under either, unlike `/jobs/:jobId`, which is
   /// deliberately public - see docs/flutter-worker-flow.md).
-  static const protectedPrefixes = <String>['$businessJobs/', '/business/applications/', '/chat/'];
+  static const protectedPrefixes = <String>['$businessJobs/', '/business/applications/', '/chat/', '/applications/'];
 }

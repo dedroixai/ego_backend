@@ -7,27 +7,22 @@ import '../../models/job.dart';
 import '../jobs/job_list_controller.dart';
 import 'my_jobs_controller.dart';
 
-/// Job creation (Task 18 Step 5-6) - same established shape as
-/// `ApplyController`/`BusinessProfileFormController`
-/// (`AsyncNotifier<void>`, `AsyncLoading` -> `AsyncValue.guard`):
-///
-///     Create Job form -> CreateJobController.submit() -> JobRepository.createJob()
-///     -> ApiClient -> POST /api/v1/jobs -> FastAPI
-///
-/// No `hiring_party_id`/`status` is ever passed - the backend derives the
-/// owning business from the authenticated user and always starts a new
-/// job as `JobStatus.draft` (see `JobApiService.createJob`'s doc comment
-/// and backend/app/schemas/job.py). `AsyncNotifier<void>` (not
-/// `AsyncNotifier<Job>`) matches every other submit-style controller in
-/// this app - the created `Job` is only needed transiently to navigate
-/// away, not as ongoing state anything reads.
+/// Outcome of "Post job": the created job, and whether it also went live.
+/// A job is always created as a `draft` by the backend (`POST /jobs`), then
+/// published with the same `PATCH /jobs/{id}` status transition the Manage
+/// job screen uses. If only that second call fails, the draft still exists
+/// and can be published from Manage job - never silently lost.
+typedef CreateJobResult = ({Job job, bool published});
+
 class CreateJobController extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() {
     // No initial async work - state starts as `AsyncData(null)` (idle).
   }
 
-  Future<Job?> submit({
+  /// Returns `null` on a failed CREATE (read `state.error`), otherwise
+  /// the created job and whether publishing it succeeded.
+  Future<CreateJobResult?> submit({
     required String categoryId,
     required String title,
     required String description,
@@ -35,9 +30,11 @@ class CreateJobController extends AsyncNotifier<void> {
     required String location,
     String? duration,
     String? imageUrl,
+    bool publish = false,
   }) async {
     state = const AsyncLoading();
     Job? created;
+    var published = false;
     state = await AsyncValue.guard(() async {
       created = await ref
           .read(jobRepositoryProvider)
@@ -50,14 +47,21 @@ class CreateJobController extends AsyncNotifier<void> {
             duration: duration,
             imageUrl: imageUrl,
           );
-      // Refresh both "My Jobs" (Business mode) and the public job list
-      // (Worker mode) so the new job shows up immediately without a
-      // manual pull-to-refresh - mirrors `ApplyController`'s post-success
-      // refresh of `myApplicationsProvider`.
+      if (publish) {
+        try {
+          created = await ref.read(jobRepositoryProvider).updateJob(created!.jobId, status: JobStatus.open);
+          published = true;
+        } catch (_) {
+          // Draft exists; the caller tells the user to publish it from
+          // Manage job.
+        }
+      }
       await ref.read(myJobsProvider.notifier).refresh();
       ref.invalidate(jobListProvider);
     });
-    return state.hasError ? null : created;
+    final job = created;
+    if (state.hasError || job == null) return null;
+    return (job: job, published: published);
   }
 
   void reset() {

@@ -122,9 +122,7 @@ final notificationApiServiceProvider = Provider<NotificationApiService>(
   (ref) => NotificationApiService(ref.watch(apiClientProvider)),
 );
 
-final messageApiServiceProvider = Provider<MessageApiService>(
-  (ref) => MessageApiService(ref.watch(apiClientProvider)),
-);
+final messageApiServiceProvider = Provider<MessageApiService>((ref) => MessageApiService(ref.watch(apiClientProvider)));
 
 // --- Repositories (what controllers/widgets actually depend on) -------
 // authRepositoryProvider is defined above, next to authStateProvider.

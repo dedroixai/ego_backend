@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/providers.dart';
 import '../../models/job.dart';
 import '../../routing/route_paths.dart';
+import '../../core/theme/app_colors.dart';
 import '../../widgets/buttons/app_primary_button.dart';
+import '../../widgets/buttons/app_secondary_button.dart';
+import '../../widgets/cards/business_job_card.dart';
+import '../../widgets/inaivu/inaivu_kit.dart';
 import '../../widgets/feedback/error_state.dart';
 import '../../widgets/feedback/loading_indicator.dart';
 import '../jobs/job_details_controller.dart';
@@ -25,7 +28,7 @@ const Map<String, List<String>> _validTransitions = {
   JobStatus.closed: [],
 };
 
-const Map<String, String> _transitionLabels = {JobStatus.open: 'Publish (Open)', JobStatus.closed: 'Close job'};
+const Map<String, String> _transitionLabels = {JobStatus.open: 'Publish job', JobStatus.closed: 'Close job'};
 
 /// `/business/jobs/:jobId` (Task 18 Steps 10, 12, 13) - reuses the same
 /// `jobDetailsProvider(jobId)` `JobDetailsScreen` (Task 17) reads, since
@@ -51,7 +54,14 @@ class JobManagementScreen extends ConsumerWidget {
     final businessStatus = ref.watch(businessProfileStatusProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage job')),
+      appBar: AppBar(
+        title: const Text('Manage job'),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Center(child: BackCircleButton(fallback: () => context.go(RoutePaths.businessJobs))),
+        ),
+        leadingWidth: 64,
+      ),
       body: SafeArea(
         child: jobAsync.when(
           loading: () => const LoadingIndicator(message: 'Loading job...'),
@@ -80,17 +90,13 @@ class JobManagementScreen extends ConsumerWidget {
               };
 
               if (ownerId == null) {
-                return const Center(
-                  child: ErrorState(message: 'A business profile is required to manage jobs.'),
-                );
+                return const Center(child: ErrorState(message: 'A business profile is required to manage jobs.'));
               }
 
               if (ownerId != job.hiringPartyId) {
                 // Step 12: a clean permission message, not just UI-hiding -
                 // and no internal detail (no IDs, no "expected X got Y").
-                return const Center(
-                  child: ErrorState(message: "You don't have permission to manage this job."),
-                );
+                return const Center(child: ErrorState(message: "You don't have permission to manage this job."));
               }
 
               return _JobManagementView(job: job);
@@ -138,85 +144,58 @@ class _JobManagementView extends ConsumerWidget {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(job.title, style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: AppSpacing.sm),
-          _StatusBadge(status: job.status),
-          const SizedBox(height: AppSpacing.md),
-          if (job.description != null) Text(job.description!, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: AppSpacing.md),
-          _DetailRow(icon: Icons.location_on_outlined, label: job.location),
-          const SizedBox(height: AppSpacing.xs),
-          _DetailRow(icon: Icons.payments_outlined, label: '₹${job.budget}'),
-          if (job.duration != null) ...[
-            const SizedBox(height: AppSpacing.xs),
-            _DetailRow(icon: Icons.schedule_outlined, label: job.duration!),
-          ],
-          const SizedBox(height: AppSpacing.lg),
-          OutlinedButton.icon(
-            onPressed: isUpdating ? null : () => context.push(RoutePaths.businessJobApplicantsPath(job.jobId)),
-            icon: const Icon(Icons.people_outline),
-            label: const Text('View applicants'),
+          Row(
+            children: [
+              StatusPill(label: jobStatusLabel(job.status), tone: job.isOpen ? PillTone.accent : PillTone.neutral),
+            ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 12),
+          Text(job.title, style: Theme.of(context).textTheme.headlineLarge),
+          const SizedBox(height: 8),
+          Text(
+            '${job.location} · ${formatRupees(job.budget)}${job.duration != null ? ' ${job.duration}' : ''}',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
+          ),
+          if (job.description != null) ...[
+            const SizedBox(height: 18),
+            Text(job.description!, style: const TextStyle(fontSize: 15, height: 1.5)),
+          ],
+          const SizedBox(height: 24),
           AppPrimaryButton(
+            label: 'View applicants',
+            trailingIcon: Icons.people_outline_rounded,
+            onPressed: isUpdating ? null : () => context.push(RoutePaths.businessJobApplicantsPath(job.jobId)),
+          ),
+          const SizedBox(height: 12),
+          AppSecondaryButton(
             label: 'Edit job',
             onPressed: isUpdating ? null : () => context.push(RoutePaths.businessJobEditPath(job.jobId)),
           ),
           if (availableTransitions.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.md),
-            Text('Change status', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 26),
+            const FieldLabel('Change status'),
             for (final transition in availableTransitions) ...[
-              AppPrimaryButton(
-                label: _transitionLabels[transition] ?? transition,
-                isLoading: isUpdating,
-                onPressed: () => transitionTo(transition),
-              ),
-              const SizedBox(height: AppSpacing.sm),
+              transition == JobStatus.open
+                  ? AppPrimaryButton(
+                      label: _transitionLabels[transition] ?? transition,
+                      backgroundColor: AppColors.accent,
+                      showTrailing: false,
+                      isLoading: isUpdating,
+                      onPressed: () => transitionTo(transition),
+                    )
+                  : AppSecondaryButton(
+                      label: _transitionLabels[transition] ?? transition,
+                      onPressed: isUpdating ? null : () => transitionTo(transition),
+                    ),
+              const SizedBox(height: 10),
             ],
           ],
         ],
       ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(status, style: const TextStyle(fontWeight: FontWeight.w600)),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
-      ],
     );
   }
 }

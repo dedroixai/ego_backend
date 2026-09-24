@@ -14,7 +14,9 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = Card(child: Padding(padding: padding, child: child));
+    final card = Card(
+      child: Padding(padding: padding, child: child),
+    );
     if (onTap == null) return card;
     return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(20), child: card);
   }

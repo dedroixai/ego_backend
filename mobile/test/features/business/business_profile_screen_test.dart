@@ -12,16 +12,15 @@ import '../../test_support/test_app.dart';
 /// -> switch to Business mode -> tap "My business profile" -
 /// `businessApiService`'s mocked response then drives which of the four
 /// real states (Step 3) renders.
-Future<void> openBusinessProfile(
-  WidgetTester tester, {
-  required MockBusinessApiService businessApiService,
-}) async {
-  await tester.pumpWidget(buildTestApp(firebaseAuth: signedInFirebaseAuth().$1, businessApiService: businessApiService));
+Future<void> openBusinessProfile(WidgetTester tester, {required MockBusinessApiService businessApiService}) async {
+  await tester.pumpWidget(
+    buildTestApp(firebaseAuth: signedInFirebaseAuth().$1, businessApiService: businessApiService),
+  );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Business'));
+  await tester.tap(find.text('Hire workers'));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('My business profile'));
-  await tester.tap(find.text('My business profile'));
+  await tester.ensureVisible(find.byTooltip('Profile'));
+  await tester.tap(find.byTooltip('Profile'));
   await tester.pumpAndSettle();
 }
 
@@ -34,7 +33,7 @@ void main() {
     final auth = signedInFirebaseAuth().$1;
     await tester.pumpWidget(buildTestApp(firebaseAuth: auth, businessApiService: businessApiService));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Business'));
+    await tester.tap(find.text('Hire workers'));
     // Not `pumpAndSettle()` here - `businessProfileStatusProvider` is
     // still pending (the completer is deliberately unresolved), and the
     // dashboard's own Business-mode loading indicator
@@ -43,8 +42,8 @@ void main() {
     // find a settled frame and time out.
     await tester.pump();
     await tester.pump();
-    await tester.ensureVisible(find.text('My business profile'));
-    await tester.tap(find.text('My business profile'));
+    await tester.ensureVisible(find.byTooltip('Profile'));
+    await tester.tap(find.byTooltip('Profile'));
     await tester.pump(); // route transition
     await tester.pump(); // fetch still unresolved
 
@@ -60,8 +59,8 @@ void main() {
 
     await openBusinessProfile(tester, businessApiService: businessApiService);
 
-    expect(find.text('Create your business profile'), findsOneWidget);
-    expect(find.text('Create profile'), findsOneWidget);
+    expect(find.text('Set up your business'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
   testWidgets('3. Creating a profile succeeds and shows the profile view', (tester) async {
@@ -88,9 +87,11 @@ void main() {
     });
 
     await openBusinessProfile(tester, businessApiService: businessApiService);
+    await tester.enterText(find.byKey(const Key('business-name-field')), 'Acme Repairs');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Company / Organization'));
     await tester.pump();
-    await tester.enterText(find.widgetWithText(TextFormField, 'Business name (optional)'), 'Acme Repairs');
     await tester.tap(find.text('Create profile'));
     await tester.pumpAndSettle();
 
@@ -102,12 +103,14 @@ void main() {
       ),
     ).called(1);
     expect(find.text('Acme Repairs'), findsOneWidget);
-    expect(find.text('Edit profile'), findsOneWidget);
+    expect(find.text('Business details'), findsOneWidget); // the profile page's edit entry
   });
 
   testWidgets('4. Existing profile view never shows internal/ownership fields', (tester) async {
     final businessApiService = MockBusinessApiService();
-    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson(businessName: 'Acme Repairs'));
+    when(
+      () => businessApiService.getMyProfile(),
+    ).thenAnswer((_) async => fakeBusinessJson(businessName: 'Acme Repairs'));
 
     await openBusinessProfile(tester, businessApiService: businessApiService);
 
@@ -125,25 +128,31 @@ void main() {
       return fakeBusinessJson(businessName: updated ? 'Acme Repairs Ltd' : 'Acme Repairs');
     });
     when(
-      () => businessApiService.updateMyProfile(businessName: any(named: 'businessName'), address: any(named: 'address')),
+      () => businessApiService.updateMyProfile(
+        businessName: any(named: 'businessName'),
+        address: any(named: 'address'),
+      ),
     ).thenAnswer((_) async {
       updated = true;
       return fakeBusinessJson(businessName: 'Acme Repairs Ltd');
     });
 
     await openBusinessProfile(tester, businessApiService: businessApiService);
-    await tester.tap(find.text('Edit profile'));
+    await tester.tap(find.text('Business details'));
     await tester.pumpAndSettle();
 
     // Pre-populated (Step 11's principle) - the existing name is already there.
     expect(find.text('Acme Repairs'), findsOneWidget);
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Business name (optional)'), 'Acme Repairs Ltd');
+    await tester.enterText(find.byKey(const Key('business-name-field')), 'Acme Repairs Ltd');
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
 
     verify(
-      () => businessApiService.updateMyProfile(businessName: 'Acme Repairs Ltd', address: any(named: 'address')),
+      () => businessApiService.updateMyProfile(
+        businessName: 'Acme Repairs Ltd',
+        address: any(named: 'address'),
+      ),
     ).called(1);
     expect(find.text('Acme Repairs Ltd'), findsOneWidget);
   });
@@ -157,7 +166,9 @@ void main() {
     expect(find.text('Something went wrong on our end. Please try again shortly.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
 
-    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson(businessName: 'Acme Repairs'));
+    when(
+      () => businessApiService.getMyProfile(),
+    ).thenAnswer((_) async => fakeBusinessJson(businessName: 'Acme Repairs'));
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
 

@@ -4,6 +4,6 @@
      first frame) the same color as the Dart SplashScreen that takes over
      right after, so there's no white flash in between. -->
 <resources>
-    <color name="launch_background">#FF0D0D10</color>
+    <color name="launch_background">#FFFFFFFF</color>
 	<color name="ic_launcher_background">#0D0D10</color>
 </resources>

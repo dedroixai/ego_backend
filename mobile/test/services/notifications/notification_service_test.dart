@@ -23,7 +23,11 @@ void main() {
 
   test('initialize() suppresses the OS foreground presentation (Step 12 - the in-app banner is the only UI)', () async {
     when(
-      () => messaging.setForegroundNotificationPresentationOptions(alert: any(named: 'alert'), badge: any(named: 'badge'), sound: any(named: 'sound')),
+      () => messaging.setForegroundNotificationPresentationOptions(
+        alert: any(named: 'alert'),
+        badge: any(named: 'badge'),
+        sound: any(named: 'sound'),
+      ),
     ).thenAnswer((_) async {});
 
     await service.initialize();
@@ -56,7 +60,11 @@ void main() {
     final settings = MockNotificationSettings();
     when(() => settings.authorizationStatus).thenReturn(AuthorizationStatus.denied);
     when(
-      () => messaging.requestPermission(alert: any(named: 'alert'), badge: any(named: 'badge'), sound: any(named: 'sound')),
+      () => messaging.requestPermission(
+        alert: any(named: 'alert'),
+        badge: any(named: 'badge'),
+        sound: any(named: 'sound'),
+      ),
     ).thenAnswer((_) async => settings);
 
     final status = await service.requestPermission();

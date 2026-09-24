@@ -11,10 +11,15 @@ void main() {
   testWidgets('11. My Applications loads', (tester) async {
     final (auth, _) = signedInFirebaseAuth();
     final jobApiService = MockJobApiService();
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listMyApplications(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer(
       (_) async => [
         {'match_id': 'match-1', 'job_id': 'job-1', 'worker_id': 'worker-1', 'match_score': null, 'status': 'pending'},
@@ -26,25 +31,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Applications'));
+    await tester.tap(find.byTooltip('Applied'));
     await tester.pumpAndSettle();
 
     expect(find.text('My applications'), findsOneWidget);
     expect(find.text('Fix leaking pipe'), findsOneWidget); // joined in from the real Job Details fetch
-    expect(find.text('pending'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
   });
 
   testWidgets('11b. My Applications shows a real empty state, not a blank screen', (tester) async {
     final (auth, _) = signedInFirebaseAuth();
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listMyApplications(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => []);
 
     await tester.pumpWidget(buildTestApp(firebaseAuth: auth, applicationApiService: applicationApiService));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Applications'));
+    await tester.tap(find.byTooltip('Applied'));
     await tester.pumpAndSettle();
 
     expect(
@@ -57,10 +65,10 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: signedOutFirebaseAuth()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Applications'));
+    await tester.tap(find.byTooltip('Applied'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to Inaivu'), findsOneWidget);
+    expect(find.text('Enter your mobile number'), findsOneWidget);
     expect(find.text('My applications'), findsNothing);
   });
 
@@ -73,11 +81,16 @@ void main() {
     // as a real re-fetch of updated Supabase data would.
     final (auth, _) = signedInFirebaseAuth();
     final jobApiService = MockJobApiService();
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
     final applicationApiService = MockApplicationApiService();
     var reviewedByBusiness = false;
     when(
-      () => applicationApiService.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listMyApplications(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer(
       (_) async => [
         {
@@ -95,9 +108,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Applications'));
+    await tester.tap(find.byTooltip('Applied'));
     await tester.pumpAndSettle();
-    expect(find.text('pending'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
 
     // The Business reviews it while the Worker is elsewhere in the app.
     reviewedByBusiness = true;
@@ -111,10 +124,10 @@ void main() {
     final context = tester.element(find.byType(Scaffold).first);
     GoRouter.of(context).go(RoutePaths.dashboard);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Applications'));
+    await tester.tap(find.byTooltip('Applied'));
     await tester.pumpAndSettle();
 
-    expect(find.text('accepted'), findsOneWidget);
-    expect(find.text('pending'), findsNothing);
+    expect(find.text('Hired · 1'), findsOneWidget); // moved from Active to Hired
+    expect(find.text('Pending'), findsNothing);
   });
 }

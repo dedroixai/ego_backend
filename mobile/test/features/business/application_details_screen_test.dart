@@ -13,7 +13,12 @@ import '../../test_support/test_app.dart';
 /// applicants" -> tap the applicant.
 MockJobApiService jobApiServiceListing(Map<String, dynamic> job) {
   final service = fakeEmptyJobApiService();
-  when(() => service.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset'))).thenAnswer((_) async => [job]);
+  when(
+    () => service.listMyJobs(
+      limit: any(named: 'limit'),
+      offset: any(named: 'offset'),
+    ),
+  ).thenAnswer((_) async => [job]);
   when(() => service.getJob(job['job_id'] as String)).thenAnswer((_) async => job);
   return service;
 }
@@ -35,10 +40,9 @@ Future<void> openApplicationDetails(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Business'));
+  await tester.tap(find.text('Hire workers'));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('My jobs'));
-  await tester.tap(find.text('My jobs'));
+  await tester.tap(find.byTooltip('Applicants'));
   await tester.pumpAndSettle();
   await tester.tap(find.text(jobTitle));
   await tester.pumpAndSettle();
@@ -57,7 +61,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenAnswer((_) async => applicant);
 
@@ -71,7 +79,7 @@ void main() {
     );
 
     expect(find.text('Jane Doe'), findsOneWidget);
-    expect(find.text('pending'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
   });
 
   testWidgets('8. Worker information displays', (tester) async {
@@ -88,7 +96,11 @@ void main() {
     );
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1', worker: worker);
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenAnswer((_) async => applicant);
 
@@ -101,9 +113,10 @@ void main() {
       workerName: 'Raj Kumar',
     );
 
-    expect(find.text('plumbing, electrical'), findsOneWidget);
-    expect(find.text('weekdays'), findsOneWidget);
-    expect(find.text('4.80'), findsOneWidget);
+    expect(find.text('plumbing'), findsOneWidget); // skill pills
+    expect(find.text('electrical'), findsOneWidget);
+    expect(find.text('Weekdays'), findsOneWidget); // availability
+    expect(find.text('4.8★'), findsOneWidget); // rating
   });
 
   testWidgets('9. Authorization error handled', (tester) async {
@@ -114,7 +127,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenThrow(const ForbiddenException());
 
@@ -138,7 +155,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenThrow(const NotFoundException());
 
@@ -162,7 +183,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenAnswer((_) async => applicant);
 
@@ -174,10 +199,10 @@ void main() {
       jobTitle: 'Fix leaking pipe',
       workerName: 'Jane Doe',
     );
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Accept'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Hire Jane'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Accept applicant?'), findsOneWidget);
+    expect(find.text('Hire Jane?'), findsOneWidget);
     verifyNever(() => applicationApiService.reviewApplication(any(), status: any(named: 'status')));
   });
 
@@ -189,7 +214,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenAnswer((_) async => applicant);
     when(
@@ -204,13 +233,13 @@ void main() {
       jobTitle: 'Fix leaking pipe',
       workerName: 'Jane Doe',
     );
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Accept'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Hire Jane'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Accept'));
+    await tester.tap(find.widgetWithText(TextButton, 'Hire'));
     await tester.pumpAndSettle();
 
     verify(() => applicationApiService.reviewApplication('match-1', status: 'accepted')).called(1);
-    expect(find.text('Application accepted'), findsOneWidget);
+    expect(find.text('Jane hired'), findsOneWidget);
   });
 
   testWidgets('13. Reject request succeeds', (tester) async {
@@ -221,7 +250,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenAnswer((_) async => applicant);
     when(
@@ -236,7 +269,7 @@ void main() {
       jobTitle: 'Fix leaking pipe',
       workerName: 'Jane Doe',
     );
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Reject'));
+    await tester.tap(find.byTooltip('Reject'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Reject'));
     await tester.pumpAndSettle();
@@ -253,11 +286,17 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenAnswer((_) async => applicant);
     final completer = Completer<Map<String, dynamic>>();
-    when(() => applicationApiService.reviewApplication('match-1', status: 'accepted')).thenAnswer((_) => completer.future);
+    when(
+      () => applicationApiService.reviewApplication('match-1', status: 'accepted'),
+    ).thenAnswer((_) => completer.future);
 
     await openApplicationDetails(
       tester,
@@ -267,16 +306,18 @@ void main() {
       jobTitle: 'Fix leaking pipe',
       workerName: 'Jane Doe',
     );
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Accept'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Hire Jane'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Accept'));
+    await tester.tap(find.widgetWithText(TextButton, 'Hire'));
     await tester.pump();
 
     // Accept shows a spinner and is disabled; Reject is disabled too -
     // neither can be tapped again while the request is in flight (Step 9).
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    final rejectButton = tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Reject'));
-    expect(rejectButton.onPressed, isNull);
+    final rejectButton = tester.widget<InkWell>(
+      find.descendant(of: find.byTooltip('Reject'), matching: find.byType(InkWell)),
+    );
+    expect(rejectButton.onTap, isNull);
 
     completer.complete(fakeApplicantJson(matchId: 'match-1', jobId: 'job-1', status: 'accepted'));
     await tester.pumpAndSettle();
@@ -292,7 +333,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     when(() => applicationApiService.getApplication('match-1')).thenAnswer((_) async => applicant);
     when(
@@ -307,15 +352,15 @@ void main() {
       jobTitle: 'Fix leaking pipe',
       workerName: 'Jane Doe',
     );
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Accept'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Hire Jane'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Accept'));
+    await tester.tap(find.widgetWithText(TextButton, 'Hire'));
     await tester.pumpAndSettle();
 
     expect(find.text('Cannot transition application from \'pending\' to \'accepted\'.'), findsOneWidget);
     // Still pending - the failed request never locally faked a new status.
-    expect(find.text('pending'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Accept'), findsOneWidget); // usable again, not stuck
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Hire Jane'), findsOneWidget); // usable again, not stuck
   });
 
   testWidgets('16. Updated status appears after success', (tester) async {
@@ -326,7 +371,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final applicant = fakeApplicantJson(matchId: 'match-1', jobId: 'job-1');
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [applicant]);
     var reviewed = false;
     when(() => applicationApiService.getApplication('match-1')).thenAnswer((_) async {
@@ -345,16 +394,16 @@ void main() {
       jobTitle: 'Fix leaking pipe',
       workerName: 'Jane Doe',
     );
-    expect(find.text('pending'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Accept'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Hire Jane'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Accept'));
+    await tester.tap(find.widgetWithText(TextButton, 'Hire'));
     await tester.pumpAndSettle();
 
-    expect(find.text('accepted'), findsOneWidget);
-    expect(find.text('pending'), findsNothing);
+    expect(find.text('Hired'), findsOneWidget);
+    expect(find.text('Pending'), findsNothing);
     // Terminal now - Accept/Reject buttons are gone.
-    expect(find.widgetWithText(ElevatedButton, 'Accept'), findsNothing);
+    expect(find.widgetWithText(ElevatedButton, 'Hire Jane'), findsNothing);
   });
 }

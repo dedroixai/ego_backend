@@ -15,9 +15,9 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: signedOutFirebaseAuth()));
     await tester.pumpAndSettle();
 
-    expect(find.text('INAIVU'), findsOneWidget);
+    expect(find.text('Find the right\nwork near you'), findsOneWidget);
     // No forced navigation to a sign-in screen happened.
-    expect(find.text('Sign in to Inaivu'), findsNothing);
+    expect(find.text('Enter your mobile number'), findsNothing);
   });
 
   testWidgets('2. Worker mode is displayed (the default)', (tester) async {
@@ -25,18 +25,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Available jobs'), findsOneWidget); // Worker-mode-only content
-    expect(find.text('Worker'), findsOneWidget); // mode switch shows Worker selected
+    expect(find.text('Find work'), findsOneWidget); // mode switch
+    expect(find.text('Hire workers'), findsOneWidget);
   });
 
   testWidgets('3. Business mode can be selected', (tester) async {
     await tester.pumpWidget(buildTestApp(firebaseAuth: signedOutFirebaseAuth()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Business'));
+    await tester.tap(find.text('Hire workers'));
     await tester.pumpAndSettle();
 
     expect(find.text('Available jobs'), findsNothing); // Worker-only content gone
-    expect(find.textContaining('post jobs'), findsOneWidget); // Business sign-in prompt copy
+    expect(find.text('Hire verified\nworkers today'), findsOneWidget);
+    expect(find.text('Post a job — free'), findsOneWidget);
   });
 
   testWidgets('4. Switching mode does not log the user out', (tester) async {
@@ -59,9 +61,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsNothing); // signed in
 
-    await tester.tap(find.text('Business'));
+    await tester.tap(find.text('Hire workers'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Worker'));
+    await tester.tap(find.text('Find work'));
     await tester.pumpAndSettle();
 
     verifyNever(() => auth.signOut());
@@ -88,7 +90,7 @@ void main() {
     // legitimately appear in both "Jobs near you" (location-matched) and
     // "Available jobs" now that both sections exist.
     expect(find.text('Fix leaking pipe'), findsWidgets);
-    expect(find.textContaining('₹1500.00'), findsWidgets);
+    expect(find.textContaining('₹1,500'), findsWidgets);
   });
 
   testWidgets('6. Loading state appears', (tester) async {
@@ -147,10 +149,10 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: signedOutFirebaseAuth()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Profile')); // Worker mode's protected bottom-nav destination
+    await tester.tap(find.byTooltip('Profile')); // Worker mode's protected bottom-nav destination
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to Inaivu'), findsOneWidget);
+    expect(find.text('Enter your mobile number'), findsOneWidget);
   });
 
   testWidgets('10a. Authenticated user with a Worker profile sees real worker capabilities', (tester) async {
@@ -161,10 +163,9 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: auth, workerApiService: workerApiService));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back, Jane Doe'), findsOneWidget);
-    expect(find.text('My worker profile'), findsOneWidget);
-    expect(find.text('My applications'), findsOneWidget);
-    expect(find.text('Set up profile'), findsNothing); // has a profile - no setup CTA
+    expect(find.text('Hi Jane 👋'), findsOneWidget);
+    expect(find.text('For you'), findsOneWidget); // signed-in job tabs
+    expect(find.text('Set up your worker profile'), findsNothing); // has a profile - no setup CTA
   });
 
   testWidgets('10b. Authenticated user with NO Worker profile yet sees a setup CTA, not a fake profile', (
@@ -177,9 +178,48 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: auth, workerApiService: workerApiService));
     await tester.pumpAndSettle();
 
-    expect(find.text('Set up your worker profile to start applying for jobs.'), findsOneWidget);
-    expect(find.text('Set up profile'), findsOneWidget);
-    expect(find.textContaining('Welcome back'), findsNothing);
+    expect(find.text('Set up your worker profile'), findsOneWidget);
+    expect(find.text('Hi there 👋'), findsOneWidget); // no fake name
+  });
+
+  testWidgets('Signed-in Business mode shows real stats and the post-a-job card', (tester) async {
+    final (auth, _) = signedInFirebaseAuth();
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
+    final jobApiService = fakeEmptyJobApiService();
+    when(
+      () => jobApiService.listMyJobs(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => [fakeJobJson(title: 'Site Electrician')]);
+    final applicationApiService = fakeEmptyApplicationApiService();
+    when(
+      () => applicationApiService.listApplicationsForJob(
+        any(),
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => [fakeApplicantJson()]);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        firebaseAuth: auth,
+        businessApiService: businessApiService,
+        jobApiService: jobApiService,
+        applicationApiService: applicationApiService,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hire workers'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Acme Repairs'), findsOneWidget);
+    expect(find.text('Active jobs'), findsOneWidget);
+    expect(find.text('New applicants'), findsOneWidget);
+    expect(find.text('Post a new job'), findsOneWidget);
+    expect(find.text('Site Electrician'), findsOneWidget);
+    expect(find.text('1 new'), findsOneWidget); // one pending applicant, from the real endpoint
   });
 
   testWidgets('Step 12: no overflow on a small phone screen (320x568), even with several jobs', (tester) async {

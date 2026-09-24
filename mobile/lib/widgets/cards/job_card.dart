@@ -1,161 +1,198 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/theme/app_colors.dart';
+import '../../features/business/job_categories_provider.dart';
 import '../../models/job.dart';
-import 'app_card.dart';
+import '../../models/job_category.dart';
+import '../inaivu/inaivu_kit.dart';
 
-/// Reusable job summary card (Task 16 Step 10) - used by both the
-/// dashboard's job-discovery preview and the full `/jobs` screen. Shows
-/// only fields the public `GET /api/v1/jobs` response actually returns
-/// and that are useful to a browsing worker: title, location, budget,
-/// duration (if the job posting included one), and status. Deliberately
-/// does NOT show `category_id`/`hiring_party_id` (opaque UUIDs, not
-/// human-readable without a categories/business lookup this app doesn't
-/// have yet) or anything not in `JobListResponse` - see `lib/models/job.dart`.
-class JobCard extends StatelessWidget {
+/// Category name for a job, or `null` while categories load / if unknown.
+String? categoryNameFor(WidgetRef ref, String categoryId) {
+  final categories = ref.watch(jobCategoriesProvider).value;
+  return categories
+      ?.cast<JobCategory?>()
+      .firstWhere((category) => category?.categoryId == categoryId, orElse: () => null)
+      ?.name;
+}
+
+/// "Plumbing · Andheri East" - the job's category and area.
+String jobSubtitle(String? categoryName, Job job) {
+  final place = shortPlace(job.location);
+  return categoryName == null ? place : '$categoryName · $place';
+}
+
+/// A job as a list row (screens 03/10) - blush letter tile, title,
+/// "category · area", and pay on the right with its duration beneath.
+class JobCard extends ConsumerWidget {
   const JobCard({super.key, required this.job, required this.onTap});
 
   final Job job;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return AppCard(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categoryName = categoryNameFor(ref, job.categoryId);
+    return SurfaceCard(
       onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(color: AppColors.orange.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
-            child: const Icon(Icons.work_outline, color: AppColors.accent, size: 24),
-          ),
-          const SizedBox(width: AppSpacing.md),
+          LetterTile(text: job.title),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        job.title,
-                        style: textTheme.titleMedium,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _StatusChip(status: job.status),
-                  ],
+                Text(
+                  job.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                _IconLabel(icon: Icons.location_on_outlined, label: job.location),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    // A rounded price badge (not plain accent text) - the
-                    // one field a browsing worker scans for first, so it
-                    // gets the same "pill tag" treatment as a rating badge.
-                    // Flexible + ellipsis - `job.duration` is free-text
-                    // (Task's own model has no length cap), so an
-                    // unusually long value truncates instead of
-                    // overflowing the card at narrow widths.
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          // No currency field exists on Job
-                          // (backend/app/models/job.py's `budget` is a
-                          // plain Numeric) - the Rupee symbol here is a
-                          // cosmetic display choice only, inferred from
-                          // every seed example in this project using
-                          // Indian phone numbers/cities
-                          // (docs/mvp-user-flow.md), not a confirmed
-                          // product decision or a change to the data
-                          // model itself.
-                          '₹${job.budget}${job.duration != null ? ' · ${job.duration}' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 12.5),
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 4),
+                Text(
+                  jobSubtitle(categoryName, job),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                _IconLabel(icon: Icons.schedule_outlined, label: _relativeDate(job.createdAt)),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(formatRupees(job.budget), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              if (job.duration != null) ...[
+                const SizedBox(height: 4),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 90),
+                  child: Text(
+                    job.duration!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                  ),
+                ),
+              ],
+              if (!job.isOpen) ...[const SizedBox(height: 4), StatusPill(label: job.status, fontSize: 10.5)],
+            ],
+          ),
         ],
       ),
     );
   }
-
-  String _relativeDate(DateTime date) {
-    final difference = DateTime.now().difference(date);
-    if (difference.inDays >= 1) return 'Posted ${difference.inDays}d ago';
-    if (difference.inHours >= 1) return 'Posted ${difference.inHours}h ago';
-    if (difference.inMinutes >= 1) return 'Posted ${difference.inMinutes}m ago';
-    return 'Posted just now';
-  }
 }
 
-class _IconLabel extends StatelessWidget {
-  const _IconLabel({required this.icon, required this.label});
+/// The big dark photo card from the guest home carousel (screen 03).
+class FeaturedJobCard extends ConsumerWidget {
+  const FeaturedJobCard({super.key, required this.job, required this.onTap, required this.onApply});
 
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: AppColors.textSecondary),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
-
-  final String status;
+  final Job job;
+  final VoidCallback onTap;
+  final VoidCallback onApply;
 
   @override
-  Widget build(BuildContext context) {
-    final isOpen = status == JobStatus.open;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: isOpen ? AppColors.success.withValues(alpha: 0.12) : AppColors.textSecondary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        status,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: isOpen ? AppColors.success : AppColors.textSecondary,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categoryName = categoryNameFor(ref, job.categoryId);
+    return Material(
+      color: const Color(0xFF3F3D3C),
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (job.imageUrl != null)
+              CachedNetworkImage(
+                imageUrl: job.imageUrl!,
+                fit: BoxFit.cover,
+                errorWidget: (context, url, error) => const SizedBox.shrink(),
+              )
+            else
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 70),
+                  child: Icon(
+                    iconForTrade(categoryName ?? job.title),
+                    size: 64,
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
+              ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00201E1D), Color(0xCC201E1D), AppColors.primary],
+                  stops: [0.25, 0.65, 1.0],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (categoryName != null) StatusPill(label: categoryName, tone: PillTone.accent, icon: Icons.bolt),
+                  const Spacer(),
+                  Text(
+                    job.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, height: 1.1),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    shortPlace(job.location),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            text: formatRupees(job.budget),
+                            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+                            children: [
+                              if (job.duration != null)
+                                TextSpan(
+                                  text: ' ${job.duration}',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                ),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
+                      Material(
+                        color: Colors.white,
+                        shape: const StadiumBorder(),
+                        child: InkWell(
+                          customBorder: const StadiumBorder(),
+                          onTap: onApply,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                            child: Text('Apply', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

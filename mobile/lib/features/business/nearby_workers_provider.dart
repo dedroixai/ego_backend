@@ -45,6 +45,4 @@ class NearbyWorkersController extends AsyncNotifier<List<Worker>> {
   }
 }
 
-final nearbyWorkersProvider = AsyncNotifierProvider<NearbyWorkersController, List<Worker>>(
-  NearbyWorkersController.new,
-);
+final nearbyWorkersProvider = AsyncNotifierProvider<NearbyWorkersController, List<Worker>>(NearbyWorkersController.new);

@@ -16,7 +16,12 @@ class WorkerRepository {
   /// same `Worker.fromJson` used everywhere else parses it fine, just
   /// leaving `experience`/`availability` null (absent from that shape).
   Future<List<Worker>> listWorkers({String? location, String? search, int limit = 20, int offset = 0}) async {
-    final jsonList = await _workerApiService.listWorkers(location: location, search: search, limit: limit, offset: offset);
+    final jsonList = await _workerApiService.listWorkers(
+      location: location,
+      search: search,
+      limit: limit,
+      offset: offset,
+    );
     return jsonList.map((json) => Worker.fromJson(json as Map<String, dynamic>)).toList();
   }
 

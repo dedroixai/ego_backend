@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../widgets/inaivu/inaivu_kit.dart';
 import 'nearby_workers_provider.dart';
 
 /// Name/skill search for "Nearby workers" (business dashboard) - a real
@@ -47,10 +48,9 @@ class _WorkerSearchBarState extends ConsumerState<WorkerSearchBar> {
         _debounce?.cancel();
         ref.read(nearbyWorkersProvider.notifier).search(value);
       },
-      decoration: InputDecoration(
-        hintText: "Search workers, e.g. 'Electrician'",
-        prefixIcon: const Icon(Icons.search),
-        suffixIcon: _controller.text.isEmpty
+      decoration: searchDecoration(
+        hint: 'Plumber, painter, helper…',
+        suffix: _controller.text.isEmpty
             ? null
             : IconButton(
                 icon: const Icon(Icons.close, size: 20),
@@ -62,12 +62,6 @@ class _WorkerSearchBarState extends ConsumerState<WorkerSearchBar> {
                   setState(() {});
                 },
               ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: AppColors.accent, width: 2),
-        ),
       ),
       onTapOutside: (_) => FocusScope.of(context).unfocus(),
     );

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/storage_exception.dart';
 import '../../core/providers.dart';
@@ -12,24 +12,20 @@ import '../../routing/route_paths.dart';
 import '../../widgets/buttons/app_primary_button.dart';
 import '../../widgets/feedback/error_state.dart';
 import '../../widgets/feedback/loading_indicator.dart';
-import '../../widgets/inputs/app_text_field.dart';
+import '../../widgets/inaivu/inaivu_kit.dart';
+import '../dashboard/device_location_controller.dart';
 import 'business_profile_status_controller.dart';
 import 'create_job_controller.dart';
 import 'job_categories_provider.dart';
 
-/// `/business/jobs/create` (Task 18 Steps 5-7) - a real form built only
-/// from `JobCreate`'s actual fields (backend/app/schemas/job.py):
-/// `category_id`, `title`, `description`, `budget`, `location`,
-/// `duration` (optional). No `status` field here at all - every new job
-/// starts as `draft` server-side, not something this form chooses (see
-/// `CreateJobController`'s doc comment).
-///
-/// Checks [businessProfileStatusProvider] before rendering the form
-/// (mirrors Task 17 Step 6's "Worker-profile-required check before
-/// allowing submission, not blind submit-and-fail" - `POST /api/v1/jobs`
-/// requires a Business profile server-side, so a missing profile is
-/// guided toward `/business/profile` here rather than left to surface as
-/// a raw `403` after the user has already filled out the whole form).
+/// How the pay is quoted - stored in the job's `duration` text so it
+/// reads naturally after the amount ("₹900 per day").
+const _payBases = [('/day', 'per day'), ('/month', 'per month'), ('/job', 'one-time')];
+
+/// Screen 16 - "Post a job" (2 steps). Step 1: who, title, pay and pay
+/// basis, description. Step 2: where, an optional photo, and a summary;
+/// "Post job" creates the job and publishes it (see [CreateJobResult]).
+/// Requires a business profile first.
 class CreateJobScreen extends ConsumerStatefulWidget {
   const CreateJobScreen({super.key});
 
@@ -38,44 +34,24 @@ class CreateJobScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _stepOneKey = GlobalKey<FormState>();
+  final _stepTwoKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _budgetController = TextEditingController();
-  final _locationController = TextEditingController();
-  final _durationController = TextEditingController();
-  String? _selectedCategoryId;
+  late final TextEditingController _locationController;
+  JobCategory? _category;
+  int _payBasis = 0;
   String? _imageUrl;
   bool _isUploadingImage = false;
+  int _step = 1;
 
-  Future<void> _pickAndUploadImage() async {
-    final firebaseUid = ref.read(firebaseAuthProvider).currentUser?.uid;
-    if (firebaseUid == null) return; // unreachable in practice - this screen is auth-protected
-
-    final storage = ref.read(storageServiceProvider);
-    final file = await () async {
-      try {
-        return await storage.pickImage();
-      } on StorageException catch (error) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-        return null;
-      }
-    }();
-    if (file == null) return; // user cancelled - silent no-op
-
-    setState(() => _isUploadingImage = true);
-    try {
-      final url = await storage.uploadJobImage(firebaseUid: firebaseUid, file: file);
-      if (!mounted) return;
-      setState(() {
-        _imageUrl = url;
-        _isUploadingImage = false;
-      });
-    } on StorageException catch (error) {
-      if (!mounted) return;
-      setState(() => _isUploadingImage = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    }
+  @override
+  void initState() {
+    super.initState();
+    // Prefilled from the header's location; created eagerly (not a lazy
+    // `late` initializer) so `dispose` never touches `ref`.
+    _locationController = TextEditingController(text: ref.read(deviceLocationControllerProvider).value);
   }
 
   @override
@@ -84,42 +60,110 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     _descriptionController.dispose();
     _budgetController.dispose();
     _locationController.dispose();
-    _durationController.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_selectedCategoryId == null) {
+  Future<void> _pickAndUploadImage() async {
+    final firebaseUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+    if (firebaseUid == null) return; // unreachable in practice - this screen is auth-protected
+
+    final storage = ref.read(storageServiceProvider);
+    try {
+      final file = await storage.pickImage();
+      if (file == null) return; // user cancelled - silent no-op
+      setState(() => _isUploadingImage = true);
+      final url = await storage.uploadJobImage(firebaseUid: firebaseUid, file: file);
+      if (mounted) setState(() => _imageUrl = url);
+    } on StorageException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _isUploadingImage = false);
+    }
+  }
+
+  Future<void> _pickCategory(List<JobCategory> categories) async {
+    final picked = await showModalBottomSheet<JobCategory>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Who do you need?', style: Theme.of(sheetContext).textTheme.headlineMedium),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 10,
+                children: [
+                  for (final category in categories)
+                    ChoicePill(
+                      label: category.name,
+                      icon: iconForTrade(category.name),
+                      selected: category.categoryId == _category?.categoryId,
+                      onTap: () => Navigator.of(sheetContext).pop(category),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    setState(() {
+      final previousName = _category?.name;
+      _category = picked;
+      if (_titleController.text.trim().isEmpty || _titleController.text.trim() == previousName) {
+        _titleController.text = picked.name;
+      }
+    });
+  }
+
+  void _next() {
+    if (_category == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a category')));
       return;
     }
+    if (!(_stepOneKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _step = 2);
+  }
 
-    final notifier = ref.read(createJobControllerProvider.notifier);
-    final duration = _durationController.text.trim().isEmpty ? null : _durationController.text.trim();
+  void _back() {
+    if (_step == 2) {
+      setState(() => _step = 1);
+    } else if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RoutePaths.dashboard);
+    }
+  }
 
-    final created = await notifier.submit(
-      categoryId: _selectedCategoryId!,
-      title: _titleController.text.trim(),
-      description: _descriptionController.text.trim(),
-      budget: _budgetController.text.trim(),
-      location: _locationController.text.trim(),
-      duration: duration,
-      imageUrl: _imageUrl,
-    );
+  Future<void> _submit() async {
+    if (!(_stepTwoKey.currentState?.validate() ?? false)) return;
+
+    final result = await ref
+        .read(createJobControllerProvider.notifier)
+        .submit(
+          categoryId: _category!.categoryId,
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          budget: _budgetController.text.trim(),
+          location: _locationController.text.trim(),
+          duration: _payBases[_payBasis].$2,
+          imageUrl: _imageUrl,
+          publish: true,
+        );
 
     if (!mounted) return;
 
-    if (created == null) {
-      final result = ref.read(createJobControllerProvider);
-      final error = result.error;
+    if (result == null) {
+      final error = ref.read(createJobControllerProvider).error;
       ref.read(createJobControllerProvider.notifier).reset();
 
-      // Same rare-but-possible case `ApplyButton` handles (Task 17 Step
-      // 16) - a submission-time 401 despite Firebase's local client state
-      // still saying signed in. Sign out locally first, or the router's
-      // redirect logic bounces this "still signed in" client straight
-      // back off `/sign-in`.
       if (error is UnauthorizedException) {
         await ref.read(authRepositoryProvider).signOut();
         if (!mounted) return;
@@ -132,8 +176,14 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Job created as a draft')));
-    context.pushReplacement(RoutePaths.businessJobDetailPath(created.jobId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.published ? 'Job posted - workers can apply now' : 'Job saved as a draft. Publish it from Manage job.',
+        ),
+      ),
+    );
+    context.pushReplacement(RoutePaths.businessJobDetailPath(result.job.jobId));
   }
 
   @override
@@ -141,7 +191,6 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     final businessStatus = ref.watch(businessProfileStatusProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create job')),
       body: SafeArea(
         child: businessStatus.when(
           loading: () => const LoadingIndicator(),
@@ -159,20 +208,28 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                 onRetry: () => ref.read(businessProfileStatusProvider.notifier).refresh(),
               ),
             ),
-            BusinessProfileMissing() => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('You need a business profile before you can post a job.'),
-                    const SizedBox(height: AppSpacing.md),
-                    AppPrimaryButton(
-                      label: 'Set up business profile',
-                      onPressed: () => context.push(RoutePaths.businessProfile),
-                    ),
-                  ],
-                ),
+            BusinessProfileMissing() => Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: BackCircleButton(fallback: () => context.go(RoutePaths.dashboard)),
+                  ),
+                  const Spacer(),
+                  Text('Set up your business first', style: Theme.of(context).textTheme.headlineLarge),
+                  const SizedBox(height: 10),
+                  Text(
+                    'You need a business profile before you can post a job.',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  const Spacer(),
+                  AppPrimaryButton(
+                    label: 'Set up business profile',
+                    onPressed: () => context.push(RoutePaths.businessProfile),
+                  ),
+                ],
               ),
             ),
             BusinessProfileFound() => _buildForm(context),
@@ -183,8 +240,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   }
 
   Widget _buildForm(BuildContext context) {
-    final formState = ref.watch(createJobControllerProvider);
-    final isSubmitting = formState.isLoading;
+    final isSubmitting = ref.watch(createJobControllerProvider).isLoading;
     final categoriesAsync = ref.watch(jobCategoriesProvider);
 
     return categoriesAsync.when(
@@ -201,108 +257,249 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             child: ErrorState(message: 'No job categories are available yet. Please try again later.'),
           );
         }
-
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _JobPhotoPicker(
-                  imageUrl: _imageUrl,
-                  isUploading: _isUploadingImage,
-                  enabled: !isSubmitting,
-                  onPick: _pickAndUploadImage,
-                  onRemove: () => setState(() => _imageUrl = null),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedCategoryId,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: categories
-                      .map((JobCategory category) {
-                        return DropdownMenuItem(value: category.categoryId, child: Text(category.name));
-                      })
-                      .toList(),
-                  onChanged: isSubmitting ? null : (value) => setState(() => _selectedCategoryId = value),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppTextField(
-                  label: 'Title',
-                  controller: _titleController,
-                  enabled: !isSubmitting,
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty) return 'Title is required';
-                    if (text.length > 255) return 'Title must be 255 characters or fewer';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppTextField(
-                  label: 'Description',
-                  controller: _descriptionController,
-                  enabled: !isSubmitting,
-                  maxLines: 5,
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty) return 'Description is required';
-                    if (text.length > 5000) return 'Description must be 5000 characters or fewer';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppTextField(
-                  label: 'Budget',
-                  controller: _budgetController,
-                  enabled: !isSubmitting,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty) return 'Budget is required';
-                    final parsed = num.tryParse(text);
-                    if (parsed == null || parsed < 0) return 'Enter a valid budget';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppTextField(
-                  label: 'Location',
-                  controller: _locationController,
-                  enabled: !isSubmitting,
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty) return 'Location is required';
-                    if (text.length > 500) return 'Location must be 500 characters or fewer';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppTextField(
-                  label: 'Duration (optional)',
-                  controller: _durationController,
-                  enabled: !isSubmitting,
-                  validator: (value) =>
-                      (value != null && value.length > 100) ? 'Duration must be 100 characters or fewer' : null,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppPrimaryButton(label: 'Create job', isLoading: isSubmitting, onPressed: _submit),
-              ],
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: StepHeader(step: _step, total: 2, onBack: isSubmitting ? null : _back),
             ),
-          ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                child: _step == 1 ? _buildStepOne(categories, isSubmitting) : _buildStepTwo(isSubmitting),
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: _step == 1
+                  ? AppPrimaryButton(label: 'Review & post', onPressed: _next)
+                  : AppPrimaryButton(
+                      label: 'Post job',
+                      isLoading: isSubmitting,
+                      onPressed: _isUploadingImage ? null : _submit,
+                    ),
+            ),
+          ],
         );
       },
     );
   }
+
+  Widget _buildStepOne(List<JobCategory> categories, bool isSubmitting) {
+    return Form(
+      key: _stepOneKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Post a job', style: Theme.of(context).textTheme.headlineLarge),
+          const SizedBox(height: 20),
+          const FieldLabel('Who do you need?'),
+          Material(
+            color: AppColors.background,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: _category == null ? AppColors.border : AppColors.primary,
+                width: _category == null ? 1 : 1.8,
+              ),
+            ),
+            child: InkWell(
+              key: const Key('category-picker'),
+              customBorder: const StadiumBorder(),
+              onTap: isSubmitting ? null : () => _pickCategory(categories),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 17),
+                child: Row(
+                  children: [
+                    Icon(
+                      _category == null ? Icons.search_rounded : iconForTrade(_category!.name),
+                      color: AppColors.accent,
+                      size: 21,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _category?.name ?? 'Choose a category',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: _category == null ? FontWeight.w400 : FontWeight.w700,
+                          color: _category == null ? AppColors.textSecondary : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.keyboard_arrow_down_rounded),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const FieldLabel('Job title'),
+          TextFormField(
+            key: const Key('job-title-field'),
+            controller: _titleController,
+            enabled: !isSubmitting,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(hintText: 'e.g. Site Electrician'),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return 'Title is required';
+              if (text.length > 255) return 'Title must be 255 characters or fewer';
+              return null;
+            },
+          ),
+          const SizedBox(height: 20),
+          const FieldLabel('Pay'),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  key: const Key('job-budget-field'),
+                  controller: _budgetController,
+                  enabled: !isSubmitting,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  decoration: const InputDecoration(
+                    hintText: '900',
+                    prefixIcon: Padding(
+                      padding: EdgeInsets.only(left: 20, right: 6),
+                      child: Text('₹', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    ),
+                    prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+                  ),
+                  validator: (value) {
+                    final text = value?.trim() ?? '';
+                    if (text.isEmpty) return 'Pay is required';
+                    final parsed = num.tryParse(text);
+                    if (parsed == null || parsed < 0) return 'Enter a valid amount';
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SegmentedPills(
+                  labels: [for (final basis in _payBases) basis.$1],
+                  selectedIndex: _payBasis,
+                  height: 50,
+                  fontSize: 13.5,
+                  onChanged: (index) => setState(() => _payBasis = index),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          const FieldLabel('Description'),
+          TextFormField(
+            key: const Key('job-description-field'),
+            controller: _descriptionController,
+            enabled: !isSubmitting,
+            maxLines: 4,
+            minLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: 'What will they do? Tools provided? Timings?',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(22),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(22),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(22),
+                borderSide: const BorderSide(color: AppColors.primary, width: 1.8),
+              ),
+            ),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return 'Description is required';
+              if (text.length > 5000) return 'Description must be 5000 characters or fewer';
+              return null;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepTwo(bool isSubmitting) {
+    return Form(
+      key: _stepTwoKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Where is the work?', style: Theme.of(context).textTheme.headlineLarge),
+          const SizedBox(height: 20),
+          const FieldLabel('Work location'),
+          TextFormField(
+            key: const Key('job-location-field'),
+            controller: _locationController,
+            enabled: !isSubmitting,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              hintText: 'Area, city',
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 16, right: 8),
+                child: Icon(Icons.location_on_outlined, color: AppColors.accent),
+              ),
+            ),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return 'Location is required';
+              if (text.length > 500) return 'Location must be 500 characters or fewer';
+              return null;
+            },
+          ),
+          const SizedBox(height: 20),
+          const FieldLabel('Photo of the site', optional: true),
+          _JobPhotoPicker(
+            imageUrl: _imageUrl,
+            isUploading: _isUploadingImage,
+            enabled: !isSubmitting,
+            onPick: _pickAndUploadImage,
+            onRemove: () => setState(() => _imageUrl = null),
+          ),
+          const SizedBox(height: 24),
+          const FieldLabel('Summary'),
+          SurfaceCard(
+            onTap: isSubmitting ? null : () => setState(() => _step = 1),
+            child: Row(
+              children: [
+                LetterTile(text: _titleController.text),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _titleController.text.trim(),
+                        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_category?.name ?? ''} · ${formatRupees(_budgetController.text.trim())} ${_payBases[_payBasis].$2}',
+                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                const Text(
+                  'Edit',
+                  style: TextStyle(fontWeight: FontWeight.w800, decoration: TextDecoration.underline),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-/// The job photo picker/preview (optional) - upload happens immediately
-/// on selection (see `_CreateJobScreenState._pickAndUploadImage`'s doc
-/// comment / `StorageService.uploadJobImage`), so by the time the form is
-/// actually submitted this is either `null` (no photo) or a real,
-/// already-uploaded Storage URL - never a local file path sent to the
-/// backend.
 class _JobPhotoPicker extends StatelessWidget {
   const _JobPhotoPicker({
     required this.imageUrl,
@@ -320,30 +517,36 @@ class _JobPhotoPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isUploading) {
-      return _shell(child: const CircularProgressIndicator());
-    }
+    Widget shell(Widget child) => Container(
+      height: 150,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      child: child,
+    );
+
+    if (isUploading) return shell(const CircularProgressIndicator());
 
     if (imageUrl != null) {
-      return _shell(
-        child: Stack(
+      return shell(
+        Stack(
           fit: StackFit.expand,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.network(imageUrl!, fit: BoxFit.cover),
-            ),
+            Image.network(imageUrl!, fit: BoxFit.cover),
             Positioned(
-              top: 8,
-              right: 8,
-              child: Material(
-                color: AppColors.primary.withValues(alpha: 0.6),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white, size: 18),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: enabled ? onRemove : null,
-                ),
+              top: 10,
+              right: 10,
+              child: CircleIconButton(
+                icon: Icons.close_rounded,
+                tooltip: 'Remove photo',
+                size: 38,
+                background: Colors.white,
+                onTap: enabled ? onRemove : null,
               ),
             ),
           ],
@@ -351,33 +554,23 @@ class _JobPhotoPicker extends StatelessWidget {
       );
     }
 
-    return _shell(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+    return shell(
+      InkWell(
         onTap: enabled ? onPick : null,
-        child: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_photo_alternate_outlined, size: 32, color: AppColors.textSecondary),
-            SizedBox(height: 6),
-            Text('Add a photo (optional)', style: TextStyle(color: AppColors.textSecondary)),
-          ],
+        child: const SizedBox.expand(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add_photo_alternate_outlined, size: 30, color: AppColors.textSecondary),
+              SizedBox(height: 6),
+              Text(
+                'Add a photo',
+                style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _shell({required Widget child}) {
-    return Container(
-      height: 160,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      alignment: Alignment.center,
-      child: child,
     );
   }
 }

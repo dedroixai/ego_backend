@@ -2,40 +2,54 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
+import 'inaivu/inaivu_kit.dart';
 
-/// Reusable avatar + upload affordance (Task 20 Steps 7-8/9) - the ONE
-/// widget both Worker Profile and Business Profile use, so the visual
-/// treatment (loading spinner overlay, edit badge, placeholder) is
-/// identical rather than reimplemented per screen. Purely presentational -
-/// it renders [imageUrl]/[isLoading] and calls [onTap]; it does not know
-/// about `StorageService`, Firebase, or any repository (Step 9: "Do not
-/// put Storage upload logic directly into widgets" - the actual
-/// pick-validate-upload-save sequence lives in each screen's
-/// `*ProfileImageController`).
+/// Reusable avatar + upload affordance - the ONE widget both Worker
+/// Profile and Business Profile use. Purely presentational: it renders
+/// [imageUrl]/[isLoading] and calls [onTap]; the pick-validate-upload-save
+/// sequence lives in each screen's `*ProfileImageController`.
 ///
-/// [imageUrl] is loaded through `cached_network_image` (Step 15) - a
-/// profile image is refetched from the network only once per URL, not on
-/// every rebuild/navigation, and a placeholder/error icon covers the
-/// "no image yet" and "the URL points at something that failed to load"
-/// cases without a blank gap.
+/// With no image yet it shows [name]'s initials (the redesign's "RK"
+/// avatar) or, without a name, [placeholderIcon]. A small red camera
+/// badge marks it as tappable.
 class ProfileAvatarPicker extends StatelessWidget {
   const ProfileAvatarPicker({
     super.key,
     required this.imageUrl,
     required this.isLoading,
     required this.onTap,
+    this.name,
     this.placeholderIcon = Icons.person,
     this.size = 96,
+    this.square = false,
+    this.color = const Color(0xFF3D3A39),
   });
 
   final String? imageUrl;
   final bool isLoading;
   final VoidCallback onTap;
+  final String? name;
   final IconData placeholderIcon;
   final double size;
+  final bool square;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(square ? size * 0.3 : size);
+    final placeholder = name != null
+        ? InitialsAvatar(name: name, size: size, square: square, color: color)
+        : Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: radius,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Icon(placeholderIcon, size: size * 0.42, color: AppColors.textSecondary),
+          );
+
     return GestureDetector(
       onTap: isLoading ? null : onTap,
       child: SizedBox(
@@ -44,27 +58,28 @@ class ProfileAvatarPicker extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            ClipOval(
+            ClipRRect(
+              borderRadius: radius,
               child: SizedBox(
                 width: size,
                 height: size,
                 child: imageUrl == null
-                    ? _Placeholder(icon: placeholderIcon)
+                    ? placeholder
                     : CachedNetworkImage(
                         imageUrl: imageUrl!,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => const ColoredBox(
-                          color: AppColors.background,
+                          color: AppColors.surface,
                           child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                         ),
-                        errorWidget: (context, url, error) => _Placeholder(icon: placeholderIcon),
+                        errorWidget: (context, url, error) => placeholder,
                       ),
               ),
             ),
             if (isLoading)
               Positioned.fill(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), borderRadius: radius),
                   child: const Center(child: CircularProgressIndicator(color: Colors.white)),
                 ),
               )
@@ -72,31 +87,19 @@ class ProfileAvatarPicker extends StatelessWidget {
               Positioned(
                 bottom: -2,
                 right: -2,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Icon(Icons.camera_alt, size: 16, color: AppColors.surface),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
                   ),
+                  child: const Icon(Icons.camera_alt, size: 14, color: Colors.white),
                 ),
               ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder({required this.icon});
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.background,
-      child: Icon(icon, size: 40, color: AppColors.textSecondary),
     );
   }
 }

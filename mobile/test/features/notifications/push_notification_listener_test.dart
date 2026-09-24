@@ -42,9 +42,7 @@ void main() {
     expect(find.text('Your application was accepted.'), findsOneWidget);
   });
 
-  testWidgets('13. Tapping a notification while the app is running navigates via onMessageOpenedApp', (
-    tester,
-  ) async {
+  testWidgets('13. Tapping a notification while the app is running navigates via onMessageOpenedApp', (tester) async {
     final notificationService = MockNotificationService();
     when(() => notificationService.initialize()).thenAnswer((_) async {});
     when(() => notificationService.permissionStatus()).thenAnswer((_) async => AuthorizationStatus.denied);
@@ -58,7 +56,7 @@ void main() {
       buildTestApp(firebaseAuth: signedOutFirebaseAuth(), notificationService: notificationService),
     );
     await tester.pumpAndSettle();
-    expect(find.text('INAIVU'), findsOneWidget); // starts on the dashboard
+    expect(find.text('Find work'), findsOneWidget); // starts on the dashboard
 
     tapController.add(
       const RemoteMessage(data: {'type': 'APPLICATION_ACCEPTED', 'entity_type': 'job_match', 'entity_id': 'match-1'}),
@@ -70,7 +68,7 @@ void main() {
     // redirect-and-return kicks in exactly like any other protected-route
     // attempt (Task 15/17) - proving the tap really did trigger real
     // navigation, not a no-op.
-    expect(find.text('Sign in to Inaivu'), findsOneWidget);
+    expect(find.text('Enter your mobile number'), findsOneWidget);
   });
 
   testWidgets('14. A notification that launched the app from terminated navigates via getInitialMessage', (
@@ -82,7 +80,9 @@ void main() {
     when(() => notificationService.onForegroundMessage).thenAnswer((_) => const Stream.empty());
     when(() => notificationService.onNotificationTap).thenAnswer((_) => const Stream.empty());
     when(() => notificationService.getInitialMessage()).thenAnswer(
-      (_) async => const RemoteMessage(data: {'type': 'APPLICATION_ACCEPTED', 'entity_type': 'job_match', 'entity_id': 'match-1'}),
+      (_) async => const RemoteMessage(
+        data: {'type': 'APPLICATION_ACCEPTED', 'entity_type': 'job_match', 'entity_id': 'match-1'},
+      ),
     );
 
     await tester.pumpWidget(
@@ -90,6 +90,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to Inaivu'), findsOneWidget); // navigated to the protected route, then redirected
+    expect(find.text('Enter your mobile number'), findsOneWidget); // navigated to the protected route, then redirected
   });
 }

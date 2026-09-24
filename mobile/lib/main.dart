@@ -103,10 +103,7 @@ class EgoApp extends ConsumerWidget {
             switchOutCurve: Curves.easeIn,
             transitionBuilder: (widget, animation) => FadeTransition(
               opacity: animation,
-              child: ScaleTransition(
-                scale: Tween(begin: 0.98, end: 1.0).animate(animation),
-                child: widget,
-              ),
+              child: ScaleTransition(scale: Tween(begin: 0.98, end: 1.0).animate(animation), child: widget),
             ),
             child: isInitializing
                 ? const SplashScreen(key: ValueKey('splash'))

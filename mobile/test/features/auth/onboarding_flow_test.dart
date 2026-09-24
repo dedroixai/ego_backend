@@ -72,13 +72,13 @@ void main() {
   Future<void> signIn(WidgetTester tester, MockFirebaseAuth auth, StreamController<User?> authStateController) async {
     authStateController.add(null); // establish the subscription as signed-out first
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+    await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, 'Phone number'), '+919876543210');
+    await tester.enterText(find.byKey(const Key('phone-number-field')), '9876543210');
     await tester.tap(find.text('Send code'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, 'Verification code'), '123456');
-    await tester.tap(find.text('Verify'));
+    await tester.enterText(find.byKey(const Key('otp-field')), '123456');
+    await tester.tap(find.text('Verify & continue'));
     await tester.pumpAndSettle();
   }
 
@@ -97,65 +97,78 @@ void main() {
     await signIn(tester, auth, authStateController);
 
     expect(find.text('What brings you here?'), findsOneWidget);
-    expect(find.text('Sign in to Inaivu'), findsNothing);
+    expect(find.text('Enter your mobile number'), findsNothing);
   });
 
-  testWidgets(
-    'Choosing "Find work" creates a Worker profile then continues through KYC to the dashboard',
-    (tester) async {
-      final (auth, authStateController) = newUserAuth();
-      addTearDown(authStateController.close);
+  testWidgets('Choosing "I want work" creates a Worker profile then continues through KYC to the dashboard', (
+    tester,
+  ) async {
+    final (auth, authStateController) = newUserAuth();
+    addTearDown(authStateController.close);
 
-      final workerApiService = MockWorkerApiService();
-      final businessApiService = MockBusinessApiService();
-      when(() => businessApiService.getMyProfile()).thenThrow(const NotFoundException());
+    final workerApiService = MockWorkerApiService();
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenThrow(const NotFoundException());
 
-      var created = false;
-      when(() => workerApiService.getMyProfile()).thenAnswer((_) async {
-        if (!created) throw const NotFoundException();
-        return fakeWorkerJson(name: 'Asha');
-      });
-      when(
-        () => workerApiService.createMyProfile(
-          name: any(named: 'name'),
-          skills: any(named: 'skills'),
-          serviceLocations: any(named: 'serviceLocations'),
-          experience: any(named: 'experience'),
-          expectedWage: any(named: 'expectedWage'),
-          availability: any(named: 'availability'),
-        ),
-      ).thenAnswer((_) async {
-        created = true;
-        return fakeWorkerJson(name: 'Asha');
-      });
+    var created = false;
+    when(() => workerApiService.getMyProfile()).thenAnswer((_) async {
+      if (!created) throw const NotFoundException();
+      return fakeWorkerJson(name: 'Asha');
+    });
+    when(
+      () => workerApiService.createMyProfile(
+        name: any(named: 'name'),
+        skills: any(named: 'skills'),
+        serviceLocations: any(named: 'serviceLocations'),
+        experience: any(named: 'experience'),
+        expectedWage: any(named: 'expectedWage'),
+        availability: any(named: 'availability'),
+      ),
+    ).thenAnswer((_) async {
+      created = true;
+      return fakeWorkerJson(name: 'Asha');
+    });
 
-      await tester.pumpWidget(
-        buildTestApp(firebaseAuth: auth, workerApiService: workerApiService, businessApiService: businessApiService),
-      );
-      await signIn(tester, auth, authStateController);
+    await tester.pumpWidget(
+      buildTestApp(firebaseAuth: auth, workerApiService: workerApiService, businessApiService: businessApiService),
+    );
+    await signIn(tester, auth, authStateController);
 
-      expect(find.text('What brings you here?'), findsOneWidget);
-      await tester.tap(find.text('Find work'));
-      await tester.pumpAndSettle();
+    expect(find.text('What brings you here?'), findsOneWidget);
+    await tester.tap(find.text('I want work'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Create your worker profile'), findsOneWidget);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Name'), 'Asha');
-      await tester.tap(find.text('Create profile'));
-      await tester.pumpAndSettle();
+    expect(find.text('Tell us about you'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('worker-name-field')), 'Asha');
+    await tester.tap(find.text('Electrician'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Where do you work?'), findsOneWidget);
+    await tester.tap(find.text('Create profile'));
+    await tester.pumpAndSettle();
 
-      // Profile creation continues to the KYC placeholder, not back to
-      // the dashboard directly.
-      expect(find.text('Identity verification'), findsOneWidget);
+    // Profile creation continues to the KYC placeholder, not back to
+    // the dashboard directly.
+    expect(find.text('Identity verification'), findsOneWidget);
 
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('INAIVU'), findsOneWidget);
-      expect(find.text('Identity verification'), findsNothing);
-    },
-  );
+    expect(find.text('Hi Asha 👋'), findsOneWidget);
+    expect(find.text('Identity verification'), findsNothing);
+    verify(
+      () => workerApiService.createMyProfile(
+        name: 'Asha',
+        skills: ['Electrician'],
+        serviceLocations: ['Mumbai'], // prefilled from the device location
+        experience: any(named: 'experience'),
+        expectedWage: any(named: 'expectedWage'),
+        availability: any(named: 'availability'),
+      ),
+    ).called(1);
+  });
 
-  testWidgets('Choosing "Hire people" requires an account type before the profile can be created', (tester) async {
+  testWidgets('Choosing "I want to hire" requires an account type before the profile can be created', (tester) async {
     final (auth, authStateController) = newUserAuth();
     addTearDown(authStateController.close);
 
@@ -169,10 +182,13 @@ void main() {
     );
     await signIn(tester, auth, authStateController);
 
-    await tester.tap(find.text('Hire people'));
+    await tester.tap(find.text('I want to hire'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Create your business profile'), findsOneWidget);
+    expect(find.text('Set up your business'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('How are you hiring?'), findsOneWidget);
     expect(find.text('Company / Organization'), findsOneWidget);
     expect(find.text('Individual / Household'), findsOneWidget);
 
@@ -199,7 +215,34 @@ void main() {
     await tester.pumpWidget(buildTestApp(firebaseAuth: auth, workerApiService: workerApiService));
     await signIn(tester, auth, authStateController);
 
-    expect(find.text('INAIVU'), findsOneWidget);
+    expect(find.text('Find work'), findsOneWidget);
     expect(find.text('What brings you here?'), findsNothing);
+  });
+
+  testWidgets('A role picked on the welcome screen skips role selection after OTP', (tester) async {
+    final (auth, authStateController) = newUserAuth();
+    addTearDown(authStateController.close);
+
+    final workerApiService = MockWorkerApiService();
+    when(() => workerApiService.getMyProfile()).thenThrow(const NotFoundException());
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenThrow(const NotFoundException());
+
+    await tester.pumpWidget(
+      buildTestApp(
+        firebaseAuth: auth,
+        workerApiService: workerApiService,
+        businessApiService: businessApiService,
+        initialLocation: '/welcome',
+      ),
+    );
+    authStateController.add(null);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I want to hire'));
+    await tester.pumpAndSettle();
+    await signIn(tester, auth, authStateController);
+
+    expect(find.text('What brings you here?'), findsNothing);
+    expect(find.text('Set up your business'), findsOneWidget);
   });
 }

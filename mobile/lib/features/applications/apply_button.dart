@@ -8,7 +8,6 @@ import '../../models/application.dart';
 import '../../models/job.dart';
 import '../../routing/route_paths.dart';
 import '../../widgets/buttons/app_primary_button.dart';
-import '../../widgets/feedback/celebration_overlay.dart';
 import '../worker/worker_profile_status_controller.dart';
 import 'apply_controller.dart';
 import 'my_applications_controller.dart';
@@ -60,7 +59,7 @@ class ApplyButton extends ConsumerWidget {
 
     if (!authState.isAuthenticated) {
       return AppPrimaryButton(
-        label: 'Apply for this job',
+        label: 'Apply now',
         onPressed: () {
           final target = RoutePaths.jobDetailPath(job.jobId);
           context.go('${RoutePaths.signIn}?redirect=${Uri.encodeComponent(target)}');
@@ -70,7 +69,7 @@ class ApplyButton extends ConsumerWidget {
 
     final workerStatus = ref.watch(workerProfileStatusProvider);
     return workerStatus.when(
-      loading: () => const AppPrimaryButton(label: 'Apply for this job', isLoading: true, onPressed: null),
+      loading: () => const AppPrimaryButton(label: 'Apply now', isLoading: true, onPressed: null),
       error: (_, _) => _applyOrExisting(context, ref, job),
       data: (status) => switch (status) {
         WorkerProfileMissing() => AppPrimaryButton(
@@ -84,7 +83,7 @@ class ApplyButton extends ConsumerWidget {
           },
         ),
         WorkerProfileFound() => _applyOrExisting(context, ref, job),
-        WorkerProfileLoading() => const AppPrimaryButton(label: 'Apply for this job', isLoading: true, onPressed: null),
+        WorkerProfileLoading() => const AppPrimaryButton(label: 'Apply now', isLoading: true, onPressed: null),
         WorkerProfileError() => _applyOrExisting(context, ref, job),
       },
     );
@@ -97,7 +96,7 @@ class ApplyButton extends ConsumerWidget {
     final applicationsState = ref.watch(myApplicationsProvider);
 
     return applicationsState.when(
-      loading: () => const AppPrimaryButton(label: 'Apply for this job', isLoading: true, onPressed: null),
+      loading: () => const AppPrimaryButton(label: 'Apply now', isLoading: true, onPressed: null),
       error: (_, _) => _ApplySubmitButton(job: job), // couldn't check - let the backend's own 409 be authoritative
       data: (applications) {
         Application? existing;
@@ -139,7 +138,7 @@ class _ApplySubmitButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AppPrimaryButton(
-      label: 'Apply for this job',
+      label: 'Apply now',
       onPressed: () async {
         await ref.read(applyControllerProvider.notifier).apply(job.jobId);
         if (!context.mounted) return;
@@ -174,36 +173,9 @@ class _ApplySubmitButton extends ConsumerWidget {
 
         // Only reached after the backend has actually confirmed the
         // application (never shown speculatively before `apply()`
-        // resolves) - the same real `JobMatch` row `ApplicantsScreen`
-        // reads on the business side, so this celebration always matches
-        // something that's genuinely now visible to the job's poster too.
-        // Captured now, while `context` is still definitely mounted -
-        // `myApplicationsProvider`'s refresh (inside `apply()`, above)
-        // already scheduled a rebuild that swaps this button out for a
-        // disabled "Applied" one once it's processed, and awaiting the
-        // overlay below is exactly the kind of yield that lets that
-        // rebuild actually run before this closure resumes. A
-        // `ScaffoldMessengerState`, unlike `context` itself, stays valid
-        // to call after that swap.
-        final scaffoldMessenger = ScaffoldMessenger.of(context);
-
-        // Only reached after the backend has actually confirmed the
-        // application (never shown speculatively before `apply()`
-        // resolves) - the same real `JobMatch` row `ApplicantsScreen`
-        // reads on the business side, so this celebration always matches
-        // something that's genuinely now visible to the job's poster too.
-        await showCelebrationOverlay(context, message: 'Application submitted!');
-
-        scaffoldMessenger.showSnackBar(
-          SnackBar(
-            content: const Text('Application submitted successfully.'),
-            action: SnackBarAction(
-              label: 'View My Applications',
-              onPressed: () => context.go(RoutePaths.applications),
-            ),
-            duration: const Duration(seconds: 6),
-          ),
-        );
+        // resolves). Redesign screen 12 - a dedicated "Application sent"
+        // page instead of an overlay + snackbar.
+        context.push(RoutePaths.applicationSentPath(job.jobId));
       },
     );
   }

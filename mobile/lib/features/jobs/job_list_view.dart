@@ -57,9 +57,10 @@ class JobListView extends ConsumerWidget {
           children: [
             ListView.separated(
               shrinkWrap: true,
-              physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
               itemCount: visibleJobs.length,
-              separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final job = visibleJobs[index];
                 // `.push()`, not `.go()` (Task 17 Step 15) - this is a
@@ -78,7 +79,7 @@ class JobListView extends ConsumerWidget {
               // push, not go - same reasoning as JobCard's onTap above:
               // this is a drill-down from the dashboard's preview to the
               // full list, not a lateral tab switch, so it needs a way
-              // back (see dashboard_bottom_nav.dart's identical fix).
+              // back.
               TextButton(onPressed: () => context.push(RoutePaths.jobs), child: const Text('View all jobs')),
             ],
           ],

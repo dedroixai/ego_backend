@@ -1,109 +1,128 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/theme/app_colors.dart';
+import '../../features/business/applicants_controller.dart';
+import '../../models/application.dart';
 import '../../models/job.dart';
-import 'app_card.dart';
+import '../../routing/route_paths.dart';
+import '../inaivu/inaivu_kit.dart';
 
-/// Business-mode job card (Task 18 Step 9) - the "My Jobs" counterpart to
-/// the public `JobCard` (Task 16). Status is the most prominent element
-/// here (a business cares whether a listing is still a draft, live, or
-/// closed, more than a browsing worker does) - everything else shown is
-/// the same public information `JobCard` shows: title, location, budget,
-/// posted date.
-///
-/// Deliberately does NOT show an application count - `JobListResponse`
-/// (`lib/models/job.dart`) has no such field; Step 9 explicitly says
-/// "application count only if the API already provides it," and it
-/// doesn't (Applicant Management, which would need to aggregate this, is
-/// out of scope for this task). Never shows `job_id`/`hiring_party_id`
-/// (opaque UUIDs) either - same principle as the public `JobCard`.
-class BusinessJobCard extends StatelessWidget {
+/// Human label for a job status ("draft" -> "Draft").
+String jobStatusLabel(String status) => status.isEmpty ? status : status[0].toUpperCase() + status.substring(1);
+
+/// One of the business's own jobs ("Your jobs", screen 15) - title,
+/// status · pay, a "N new" badge for pending applicants, and the
+/// applicant avatars with "N applicants →". Applicant data comes from the
+/// real per-job applications endpoint.
+class BusinessJobCard extends ConsumerWidget {
   const BusinessJobCard({super.key, required this.job, required this.onTap});
 
   final Job job;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final applicants = ref.watch(applicantsProvider(job.jobId)).value;
+    final pending = applicants?.where((a) => a.application.status == ApplicationStatus.pending).length ?? 0;
+    final hired = applicants?.where((a) => a.application.status == ApplicationStatus.accepted).length ?? 0;
 
-    return AppCard(
+    final badge = pending > 0
+        ? StatusPill(label: '$pending new', tone: PillTone.accent)
+        : StatusPill(label: hired > 0 && !job.isOpen ? 'Hired' : jobStatusLabel(job.status));
+
+    final countLabel = applicants == null
+        ? 'Applicants'
+        : (hired > 0 && pending == 0 && !job.isOpen)
+        ? '$hired hired'
+        : '${applicants.length} ${applicants.length == 1 ? 'applicant' : 'applicants'}';
+
+    return SurfaceCard(
       onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _StatusChip(status: job.status),
-              const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Text(job.title, style: textTheme.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      job.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '${shortPlace(job.location)} · ${formatRupees(job.budget)}${job.duration != null ? ' ${job.duration}' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 10),
+              badge,
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          _IconLabel(icon: Icons.location_on_outlined, label: job.location),
-          const SizedBox(height: AppSpacing.xs),
-          // See lib/widgets/cards/job_card.dart's identical note - the
-          // Rupee symbol is a cosmetic display choice only. Bold + accent
-          // colored, matching the walkthrough deck's price emphasis.
-          Text(
-            '₹${job.budget}',
-            style: textTheme.bodyMedium?.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1)),
+          InkWell(
+            onTap: () => context.push(RoutePaths.businessJobApplicantsPath(job.jobId)),
+            borderRadius: BorderRadius.circular(10),
+            child: Row(
+              children: [
+                SizedBox(
+                  height: 30,
+                  width: 30.0 + 20.0 * ((applicants?.length ?? 1).clamp(1, 3) - 1),
+                  child: Stack(
+                    children: [
+                      if (applicants == null || applicants.isEmpty)
+                        _StackDot(index: 0, name: null)
+                      else
+                        for (var i = 0; i < applicants.length.clamp(0, 3); i++)
+                          _StackDot(index: i, name: applicants[i].worker.name),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Text('$countLabel →', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          _IconLabel(icon: Icons.schedule_outlined, label: 'Posted ${_relativeDate(job.createdAt)}'),
         ],
       ),
     );
   }
-
-  String _relativeDate(DateTime date) {
-    final difference = DateTime.now().difference(date);
-    if (difference.inDays >= 1) return '${difference.inDays}d ago';
-    if (difference.inHours >= 1) return '${difference.inHours}h ago';
-    if (difference.inMinutes >= 1) return '${difference.inMinutes}m ago';
-    return 'just now';
-  }
 }
 
-class _IconLabel extends StatelessWidget {
-  const _IconLabel({required this.icon, required this.label});
+class _StackDot extends StatelessWidget {
+  const _StackDot({required this.index, required this.name});
 
-  final IconData icon;
-  final String label;
+  final int index;
+  final String? name;
+
+  static const _colors = [Color(0xFF3D3A39), Color(0xFF8A8685), Color(0xFFF6B8AA)];
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: AppColors.textSecondary),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(label, style: Theme.of(context).textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+    return Positioned(
+      left: index * 20.0,
+      child: Container(
+        width: 30,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: name == null ? AppColors.chip : _colors[index % 3],
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.surface, width: 2),
         ),
-      ],
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (status) {
-      JobStatus.open => AppColors.success,
-      JobStatus.closed => AppColors.textSecondary,
-      _ => AppColors.warning, // draft, or any future status
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
-      child: Text(status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+      ),
     );
   }
 }

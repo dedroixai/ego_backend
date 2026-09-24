@@ -70,10 +70,7 @@ void main() {
       final config = AppConfig.forTesting(apiBaseUrl: baseUrl);
       final client = ApiClient(config: config, authInterceptor: AuthInterceptor(_FakeTokenProvider()));
 
-      await expectLater(
-        UserRepository(UserApiService(client)).getCurrentUser(),
-        throwsA(isA<UnauthorizedException>()),
-      );
+      await expectLater(UserRepository(UserApiService(client)).getCurrentUser(), throwsA(isA<UnauthorizedException>()));
     });
 
     // Task 18 - the two backend routes added this task, verified against a
@@ -100,10 +97,7 @@ void main() {
       final config = AppConfig.forTesting(apiBaseUrl: baseUrl);
       final client = ApiClient(config: config, authInterceptor: AuthInterceptor(_NoOpTokenProvider()));
 
-      await expectLater(
-        JobRepository(JobApiService(client)).listMyJobs(),
-        throwsA(isA<UnauthorizedException>()),
-      );
+      await expectLater(JobRepository(JobApiService(client)).listMyJobs(), throwsA(isA<UnauthorizedException>()));
     });
 
     // Task 19 - Applicant Management. No Firebase project is configured in

@@ -21,9 +21,23 @@ void main() {
     test('a public GET works with no token attached (item 6: public requests work without auth)', () async {
       final tokenProvider = _FakeTokenProvider(null);
       final dio = Dio();
-      final adapter = FakeHttpClientAdapter((options) => (200, [
-        {'job_id': '1', 'hiring_party_id': 'h1', 'category_id': 'c1', 'title': 'Fix pipe', 'budget': '100.00', 'status': 'open', 'location': 'Mumbai', 'created_at': '2026-01-01T00:00:00Z'},
-      ]));
+      final adapter = FakeHttpClientAdapter(
+        (options) => (
+          200,
+          [
+            {
+              'job_id': '1',
+              'hiring_party_id': 'h1',
+              'category_id': 'c1',
+              'title': 'Fix pipe',
+              'budget': '100.00',
+              'status': 'open',
+              'location': 'Mumbai',
+              'created_at': '2026-01-01T00:00:00Z',
+            },
+          ],
+        ),
+      );
       dio.httpClientAdapter = adapter;
       final client = ApiClient(
         config: AppConfig.forTesting(),
@@ -56,9 +70,7 @@ void main() {
     test('a protected request with no signed-in user gets a clean UnauthorizedException (item 7)', () async {
       final tokenProvider = _FakeTokenProvider(null);
       final dio = Dio();
-      final adapter = FakeHttpClientAdapter(
-        (options) => (401, {'detail': 'Missing Authorization header.'}),
-      );
+      final adapter = FakeHttpClientAdapter((options) => (401, {'detail': 'Missing Authorization header.'}));
       dio.httpClientAdapter = adapter;
       final client = ApiClient(
         config: AppConfig.forTesting(),
@@ -66,10 +78,7 @@ void main() {
         dio: dio,
       );
 
-      await expectLater(
-        client.get('/api/v1/users/me'),
-        throwsA(isA<UnauthorizedException>()),
-      );
+      await expectLater(client.get('/api/v1/users/me'), throwsA(isA<UnauthorizedException>()));
       // Never a raw DioException/stack trace - confirmed by the throwsA
       // type check above accepting only the app's own exception type.
     });

@@ -77,45 +77,39 @@ void main() {
     verify(() => userApiService.getCurrentUser()).called(1);
   });
 
-  test(
-    'case 14: an authentication failure from the backend (e.g. invalid/expired token) '
-    'surfaces as a clean AppException, not a raw error, and never crashes the app',
-    () async {
-      when(() => userApiService.getCurrentUser()).thenThrow(const UnauthorizedException('Invalid authentication token.'));
+  test('case 14: an authentication failure from the backend (e.g. invalid/expired token) '
+      'surfaces as a clean AppException, not a raw error, and never crashes the app', () async {
+    when(() => userApiService.getCurrentUser()).thenThrow(const UnauthorizedException('Invalid authentication token.'));
 
-      container.listen(egoUserProvider, (previous, next) {});
-      await pumpEventQueue();
+    container.listen(egoUserProvider, (previous, next) {});
+    await pumpEventQueue();
 
-      final user = _MockUser();
-      when(() => user.uid).thenReturn('firebase-uid-2');
-      authStateController.add(user);
-      await pumpEventQueue();
+    final user = _MockUser();
+    when(() => user.uid).thenReturn('firebase-uid-2');
+    authStateController.add(user);
+    await pumpEventQueue();
 
-      final state = container.read(egoUserProvider);
-      expect(state.hasError, isTrue);
-      expect(state.error, isA<UnauthorizedException>());
-    },
-  );
+    final state = container.read(egoUserProvider);
+    expect(state.hasError, isTrue);
+    expect(state.error, isA<UnauthorizedException>());
+  });
 
-  test(
-    'the current, real backend behavior (501 - no firebase_uid mapping yet, '
-    'docs/mvp-backend-audit.md section 12) also surfaces cleanly, not as a crash',
-    () async {
-      when(() => userApiService.getCurrentUser()).thenThrow(const ServerException());
+  test('the current, real backend behavior (501 - no firebase_uid mapping yet, '
+      'docs/mvp-backend-audit.md section 12) also surfaces cleanly, not as a crash', () async {
+    when(() => userApiService.getCurrentUser()).thenThrow(const ServerException());
 
-      container.listen(egoUserProvider, (previous, next) {});
-      await pumpEventQueue();
+    container.listen(egoUserProvider, (previous, next) {});
+    await pumpEventQueue();
 
-      final user = _MockUser();
-      when(() => user.uid).thenReturn('firebase-uid-3');
-      authStateController.add(user);
-      await pumpEventQueue();
+    final user = _MockUser();
+    when(() => user.uid).thenReturn('firebase-uid-3');
+    authStateController.add(user);
+    await pumpEventQueue();
 
-      final state = container.read(egoUserProvider);
-      expect(state.hasError, isTrue);
-      expect(state.error, isA<ServerException>());
-    },
-  );
+    final state = container.read(egoUserProvider);
+    expect(state.hasError, isTrue);
+    expect(state.error, isA<ServerException>());
+  });
 
   test('signing out clears the EGO user back to null, without calling the API', () async {
     when(() => userApiService.getCurrentUser()).thenAnswer(

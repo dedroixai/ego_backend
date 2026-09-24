@@ -15,7 +15,11 @@ class FakeHttpClientAdapter implements HttpClientAdapter {
   RequestOptions? lastRequest;
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     lastRequest = options;
     final (statusCode, body) = handler(options);
     final bytes = utf8.encode(jsonEncode(body));
@@ -33,9 +37,13 @@ class FakeHttpClientAdapter implements HttpClientAdapter {
       );
     }
 
-    return ResponseBody.fromBytes(bytes, statusCode, headers: {
-      Headers.contentTypeHeader: [Headers.jsonContentType],
-    });
+    return ResponseBody.fromBytes(
+      bytes,
+      statusCode,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
   }
 
   @override

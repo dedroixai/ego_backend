@@ -7,9 +7,6 @@ enum AppEnvironment {
   production;
 
   static AppEnvironment fromName(String name) {
-    return AppEnvironment.values.firstWhere(
-      (value) => value.name == name,
-      orElse: () => AppEnvironment.development,
-    );
+    return AppEnvironment.values.firstWhere((value) => value.name == name, orElse: () => AppEnvironment.development);
   }
 }

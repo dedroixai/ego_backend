@@ -82,7 +82,10 @@ MockLocationService fakeLocationService() {
     ),
   );
   when(
-    () => service.placeName(latitude: any(named: 'latitude'), longitude: any(named: 'longitude')),
+    () => service.placeName(
+      latitude: any(named: 'latitude'),
+      longitude: any(named: 'longitude'),
+    ),
   ).thenAnswer((_) async => 'Mumbai, Maharashtra');
   return service;
 }
@@ -178,7 +181,10 @@ MockJobApiService fakeEmptyJobApiService() {
 MockApplicationApiService fakeEmptyApplicationApiService() {
   final service = MockApplicationApiService();
   when(
-    () => service.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset')),
+    () => service.listMyApplications(
+      limit: any(named: 'limit'),
+      offset: any(named: 'offset'),
+    ),
   ).thenAnswer((_) async => []);
   return service;
 }
@@ -191,7 +197,10 @@ MockApplicationApiService fakeEmptyApplicationApiService() {
 MockJobCategoryApiService fakeJobCategoryApiService({List<Map<String, dynamic>>? categories}) {
   final service = MockJobCategoryApiService();
   when(
-    () => service.listJobCategories(limit: any(named: 'limit'), offset: any(named: 'offset')),
+    () => service.listJobCategories(
+      limit: any(named: 'limit'),
+      offset: any(named: 'offset'),
+    ),
   ).thenAnswer((_) async => categories ?? [fakeJobCategoryJson()]);
   return service;
 }
@@ -312,10 +321,14 @@ Widget buildTestApp({
   NotificationApiService? notificationApiService,
   LocationService? locationService,
   MessageApiService? messageApiService,
+  String initialLocation = '/dashboard',
 }) {
   return ProviderScope(
     overrides: [
       appConfigProvider.overrideWithValue(AppConfig.forTesting()),
+      // Most tests exercise the dashboard onward; the welcome screen has its
+      // own tests that pass `initialLocation: '/welcome'`.
+      initialLocationProvider.overrideWithValue(initialLocation),
       firebaseAuthProvider.overrideWithValue(firebaseAuth),
       jobApiServiceProvider.overrideWithValue(jobApiService ?? fakeEmptyJobApiService()),
       applicationApiServiceProvider.overrideWithValue(applicationApiService ?? fakeEmptyApplicationApiService()),
@@ -323,9 +336,7 @@ Widget buildTestApp({
       storageServiceProvider.overrideWithValue(storageService ?? MockStorageService()),
       notificationServiceProvider.overrideWithValue(notificationService ?? fakeQuietNotificationService()),
       deviceTokenApiServiceProvider.overrideWithValue(deviceTokenApiService ?? MockDeviceTokenApiService()),
-      notificationApiServiceProvider.overrideWithValue(
-        notificationApiService ?? fakeEmptyNotificationApiService(),
-      ),
+      notificationApiServiceProvider.overrideWithValue(notificationApiService ?? fakeEmptyNotificationApiService()),
       locationServiceProvider.overrideWithValue(locationService ?? fakeLocationService()),
       if (userApiService != null) userApiServiceProvider.overrideWithValue(userApiService),
       if (workerApiService != null) workerApiServiceProvider.overrideWithValue(workerApiService),
@@ -369,10 +380,7 @@ class TestApp extends ConsumerWidget {
             switchOutCurve: Curves.easeIn,
             transitionBuilder: (widget, animation) => FadeTransition(
               opacity: animation,
-              child: ScaleTransition(
-                scale: Tween(begin: 0.98, end: 1.0).animate(animation),
-                child: widget,
-              ),
+              child: ScaleTransition(scale: Tween(begin: 0.98, end: 1.0).animate(animation), child: widget),
             ),
             child: isInitializing
                 ? const SplashScreen(key: ValueKey('splash'))

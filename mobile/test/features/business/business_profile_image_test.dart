@@ -31,10 +31,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Business'));
+    await tester.tap(find.text('Hire workers'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('My business profile'));
-    await tester.tap(find.text('My business profile'));
+    await tester.ensureVisible(find.byTooltip('Profile'));
+    await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
   }
 
@@ -45,7 +45,7 @@ void main() {
 
     await openBusinessProfile(tester, businessApiService: businessApiService, storageService: storageService);
 
-    expect(find.byIcon(Icons.storefront), findsOneWidget); // ProfileAvatarPicker's business placeholder icon
+    expect(find.text('AR'), findsOneWidget); // initials placeholder for "Acme Repairs"
     expect(find.byType(Image), findsNothing);
   });
 
@@ -138,12 +138,12 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    await tester.tap(find.text('Business'));
+    await tester.tap(find.text('Hire workers'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    await tester.ensureVisible(find.text('My business profile'));
-    await tester.tap(find.text('My business profile'));
+    await tester.ensureVisible(find.byTooltip('Profile'));
+    await tester.tap(find.byTooltip('Profile'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

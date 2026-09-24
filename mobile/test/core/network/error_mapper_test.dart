@@ -15,22 +15,20 @@ DioException _exception({required DioExceptionType type, int? statusCode, Object
 void main() {
   group('mapDioException (Step 10 - centralized error handling)', () {
     test('connection timeout -> TimeoutAppException', () {
-      expect(
-        mapDioException(_exception(type: DioExceptionType.connectionTimeout)),
-        isA<TimeoutAppException>(),
-      );
+      expect(mapDioException(_exception(type: DioExceptionType.connectionTimeout)), isA<TimeoutAppException>());
     });
 
     test('connection error -> NetworkException (no internet connection)', () {
-      expect(
-        mapDioException(_exception(type: DioExceptionType.connectionError)),
-        isA<NetworkException>(),
-      );
+      expect(mapDioException(_exception(type: DioExceptionType.connectionError)), isA<NetworkException>());
     });
 
     test('401 -> UnauthorizedException', () {
       final exception = mapDioException(
-        _exception(type: DioExceptionType.badResponse, statusCode: 401, data: {'detail': 'Missing Authorization header.'}),
+        _exception(
+          type: DioExceptionType.badResponse,
+          statusCode: 401,
+          data: {'detail': 'Missing Authorization header.'},
+        ),
       );
       expect(exception, isA<UnauthorizedException>());
       expect(exception.message, 'Missing Authorization header.');
@@ -64,7 +62,10 @@ void main() {
           statusCode: 422,
           data: {
             'detail': [
-              {'loc': ['body', 'title'], 'msg': 'field required'},
+              {
+                'loc': ['body', 'title'],
+                'msg': 'field required',
+              },
             ],
           },
         ),

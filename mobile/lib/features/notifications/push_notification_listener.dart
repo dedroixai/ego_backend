@@ -57,7 +57,10 @@ class _PushNotificationListenerState extends ConsumerState<PushNotificationListe
     final text = message.notification?.body ?? message.notification?.title;
     if (text == null) return;
     widget.scaffoldMessengerKey.currentState?.showSnackBar(
-      SnackBar(content: Text(text), action: SnackBarAction(label: 'View', onPressed: () => _handleTap(message))),
+      SnackBar(
+        content: Text(text),
+        action: SnackBarAction(label: 'View', onPressed: () => _handleTap(message)),
+      ),
     );
   }
 

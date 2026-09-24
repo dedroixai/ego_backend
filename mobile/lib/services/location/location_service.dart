@@ -24,9 +24,7 @@ class LocationService {
   Future<bool> isLocationServiceEnabled() => Geolocator.isLocationServiceEnabled();
 
   Future<Position> getCurrentPosition() {
-    return Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.low),
-    );
+    return Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.low));
   }
 
   /// Forward-geocodes a free-text address (e.g. a `Job.location` string)

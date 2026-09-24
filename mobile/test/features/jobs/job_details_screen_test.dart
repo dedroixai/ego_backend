@@ -42,10 +42,14 @@ Future<void> openJobsList(
   ApplicationApiService? applicationApiService,
 }) async {
   await tester.pumpWidget(
-    buildTestApp(firebaseAuth: firebaseAuth, jobApiService: jobApiService, applicationApiService: applicationApiService),
+    buildTestApp(
+      firebaseAuth: firebaseAuth,
+      jobApiService: jobApiService,
+      applicationApiService: applicationApiService,
+    ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Jobs'));
+  await tester.tap(find.byTooltip('Jobs'));
   await tester.pumpAndSettle();
 }
 
@@ -115,41 +119,56 @@ void main() {
 
   testWidgets('5. Apply button displayed', (tester) async {
     final jobApiService = await jobApiServiceReturning('job-1', 'Fix leaking pipe');
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
 
     await openJobsList(tester, firebaseAuth: signedOutFirebaseAuth(), jobApiService: jobApiService);
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Apply for this job'), findsOneWidget);
+    expect(find.text('Apply now'), findsOneWidget);
   });
 
   testWidgets('6. Unauthenticated Apply redirects to login', (tester) async {
     final jobApiService = await jobApiServiceReturning('job-1', 'Fix leaking pipe');
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
 
     await openJobsList(tester, firebaseAuth: signedOutFirebaseAuth(), jobApiService: jobApiService);
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Apply for this job'));
+    await tester.tap(find.text('Apply now'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to Inaivu'), findsOneWidget);
+    expect(find.text('Enter your mobile number'), findsOneWidget);
   });
 
   testWidgets('7. Authenticated Worker can submit application', (tester) async {
     final (auth, _) = signedInFirebaseAuth();
     final jobApiService = await jobApiServiceReturning('job-1', 'Fix leaking pipe');
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
     final workerApiService = MockWorkerApiService();
     when(() => workerApiService.getMyProfile()).thenAnswer((_) async => fakeWorkerJson());
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listMyApplications(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => []);
     when(() => applicationApiService.applyToJob('job-1')).thenAnswer(
-      (_) async => {'match_id': 'match-1', 'job_id': 'job-1', 'worker_id': 'worker-1', 'match_score': null, 'status': 'pending'},
+      (_) async => {
+        'match_id': 'match-1',
+        'job_id': 'job-1',
+        'worker_id': 'worker-1',
+        'match_score': null,
+        'status': 'pending',
+      },
     );
 
     await tester.pumpWidget(
@@ -161,27 +180,32 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Jobs'));
+    await tester.tap(find.byTooltip('Jobs'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Apply for this job'));
+    await tester.tap(find.text('Apply now'));
     await tester.pumpAndSettle();
 
     verify(() => applicationApiService.applyToJob('job-1')).called(1);
-    expect(find.text('Application submitted successfully.'), findsOneWidget);
+    expect(find.text('Application sent'), findsOneWidget);
   });
 
   testWidgets('8. Apply button shows loading state', (tester) async {
     final (auth, _) = signedInFirebaseAuth();
     final jobApiService = await jobApiServiceReturning('job-1', 'Fix leaking pipe');
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
     final workerApiService = MockWorkerApiService();
     when(() => workerApiService.getMyProfile()).thenAnswer((_) async => fakeWorkerJson());
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listMyApplications(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => []);
     final applyCompleter = Completer<Map<String, dynamic>>();
     when(() => applicationApiService.applyToJob('job-1')).thenAnswer((_) => applyCompleter.future);
@@ -195,12 +219,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Jobs'));
+    await tester.tap(find.byTooltip('Jobs'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Apply for this job'));
+    await tester.tap(find.text('Apply now'));
     // Flush the tap gesture's callback and the resulting state change
     // across a few frames - the submission itself is still deliberately
     // unresolved (`applyCompleter` isn't completed until after the
@@ -214,7 +238,7 @@ void main() {
     // spinner + a disabled button IS the loading state (Step 17: "show
     // loading state" / "disable the Apply button").
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Apply for this job'), findsNothing);
+    expect(find.text('Apply now'), findsNothing);
     final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
     expect(button.onPressed, isNull); // disabled while submitting (Step 17)
 
@@ -231,7 +255,9 @@ void main() {
   testWidgets('9. Successful application shows confirmation', (tester) async {
     final (auth, _) = signedInFirebaseAuth();
     final jobApiService = await jobApiServiceReturning('job-1', 'Fix leaking pipe');
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
     final workerApiService = MockWorkerApiService();
     when(() => workerApiService.getMyProfile()).thenAnswer((_) async => fakeWorkerJson());
     final applicationApiService = MockApplicationApiService();
@@ -242,9 +268,12 @@ void main() {
     // just-created application, exactly as the real API would after a
     // real `POST`.
     var listCallCount = 0;
-    when(() => applicationApiService.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset'))).thenAnswer((
-      _,
-    ) async {
+    when(
+      () => applicationApiService.listMyApplications(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async {
       listCallCount++;
       if (listCallCount == 1) return [];
       return [
@@ -252,7 +281,13 @@ void main() {
       ];
     });
     when(() => applicationApiService.applyToJob('job-1')).thenAnswer(
-      (_) async => {'match_id': 'match-1', 'job_id': 'job-1', 'worker_id': 'worker-1', 'match_score': null, 'status': 'pending'},
+      (_) async => {
+        'match_id': 'match-1',
+        'job_id': 'job-1',
+        'worker_id': 'worker-1',
+        'match_score': null,
+        'status': 'pending',
+      },
     );
 
     await tester.pumpWidget(
@@ -264,30 +299,40 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Jobs'));
+    await tester.tap(find.byTooltip('Jobs'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply for this job'));
+    await tester.tap(find.text('Apply now'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Application submitted successfully.'), findsOneWidget);
-    expect(find.text('View My Applications'), findsOneWidget);
-    // The button itself also flips to the real post-submission status,
-    // not a fabricated local object (Step 10) - it's re-derived from
-    // `myApplicationsProvider`, which `ApplyController.apply` refreshed.
+    expect(find.text('Application sent'), findsOneWidget);
+    expect(find.text('View my applications'), findsOneWidget);
+    expect(find.text('Keep browsing'), findsOneWidget);
+
+    // Back on the job, the button has flipped to the real post-submission
+    // status, not a fabricated local object (Step 10) - it's re-derived
+    // from `myApplicationsProvider`, which `ApplyController.apply`
+    // refreshed.
+    await tester.tap(find.text('Fix leaking pipe'));
+    await tester.pumpAndSettle();
     expect(find.text('Applied'), findsOneWidget);
   });
 
   testWidgets('10. Duplicate application shows appropriate error', (tester) async {
     final (auth, _) = signedInFirebaseAuth();
     final jobApiService = await jobApiServiceReturning('job-1', 'Fix leaking pipe');
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
     final workerApiService = MockWorkerApiService();
     when(() => workerApiService.getMyProfile()).thenAnswer((_) async => fakeWorkerJson());
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listMyApplications(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => []); // not yet applied, per the pre-check
     when(
       () => applicationApiService.applyToJob('job-1'),
@@ -302,17 +347,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Jobs'));
+    await tester.tap(find.byTooltip('Jobs'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply for this job'));
+    await tester.tap(find.text('Apply now'));
     await tester.pumpAndSettle();
 
     expect(find.text('You have already applied to this job.'), findsOneWidget);
     // No fake application was created client-side - the button is usable
     // again (reset back to "Apply"), not stuck showing a false success.
-    expect(find.text('Apply for this job'), findsOneWidget);
+    expect(find.text('Apply now'), findsOneWidget);
   });
 
   testWidgets('Step 16: a 401 during submission redirects to sign-in (session expired mid-session)', (tester) async {
@@ -335,12 +380,17 @@ void main() {
     });
 
     final jobApiService = await jobApiServiceReturning('job-1', 'Fix leaking pipe');
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
     final workerApiService = MockWorkerApiService();
     when(() => workerApiService.getMyProfile()).thenAnswer((_) async => fakeWorkerJson());
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listMyApplications(limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listMyApplications(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => []);
     when(
       () => applicationApiService.applyToJob('job-1'),
@@ -356,28 +406,30 @@ void main() {
     );
     authStateController.add(user); // establish subscription, then emit (see auth_flow_test.dart)
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Jobs'));
+    await tester.tap(find.byTooltip('Jobs'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply for this job'));
+    await tester.tap(find.text('Apply now'));
     await tester.pump();
     authStateController.add(null); // the forced signOut() firing its own state change
     await tester.pumpAndSettle();
 
     verify(() => firebaseAuth.signOut()).called(1);
-    expect(find.text('Sign in to Inaivu'), findsOneWidget);
+    expect(find.text('Enter your mobile number'), findsOneWidget);
   });
 
   testWidgets('Step 15: the back button returns to the Jobs list, not out of the app', (tester) async {
     final jobApiService = await jobApiServiceReturning('job-1', 'Fix leaking pipe');
-    when(() => jobApiService.getJob('job-1')).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
+    when(
+      () => jobApiService.getJob('job-1'),
+    ).thenAnswer((_) async => fakeJobJson(id: 'job-1', title: 'Fix leaking pipe'));
 
     await openJobsList(tester, firebaseAuth: signedOutFirebaseAuth(), jobApiService: jobApiService);
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Job details'), findsOneWidget);
+    expect(find.text('Apply now'), findsOneWidget); // on Job Details
     // A real back arrow exists - only true when the navigation was a real
     // `push` (something to pop), not a `go` (which replaces the whole
     // stack and leaves nothing poppable, the bug this test guards
@@ -388,6 +440,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Browse jobs'), findsOneWidget); // back on the Jobs list, not exited
-    expect(find.text('Job details'), findsNothing);
+    expect(find.text('Apply now'), findsNothing);
   });
 }

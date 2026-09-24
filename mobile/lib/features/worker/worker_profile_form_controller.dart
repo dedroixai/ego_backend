@@ -36,6 +36,7 @@ class WorkerProfileFormController extends AsyncNotifier<void> {
     int? experience,
     String? expectedWage,
     String? availability,
+    String? profileImageUrl,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
@@ -48,6 +49,7 @@ class WorkerProfileFormController extends AsyncNotifier<void> {
             experience: experience,
             expectedWage: expectedWage,
             availability: availability,
+            profileImageUrl: profileImageUrl,
           );
       await ref.read(workerProfileStatusProvider.notifier).refresh();
     });

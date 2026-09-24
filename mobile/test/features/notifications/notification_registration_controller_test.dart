@@ -28,7 +28,10 @@ void main() {
 
     final deviceTokenApiService = MockDeviceTokenApiService();
     when(
-      () => deviceTokenApiService.registerToken(token: any(named: 'token'), platform: any(named: 'platform')),
+      () => deviceTokenApiService.registerToken(
+        token: any(named: 'token'),
+        platform: any(named: 'platform'),
+      ),
     ).thenAnswer((_) async => {'device_token_id': 'id-1'});
 
     await tester.pumpWidget(
@@ -41,12 +44,15 @@ void main() {
     await tester.pumpAndSettle();
 
     verifyNever(() => notificationService.requestPermission()); // already authorized - never prompted (Step 6)
-    verify(() => deviceTokenApiService.registerToken(token: 'token-abc', platform: any(named: 'platform'))).called(1);
+    verify(
+      () => deviceTokenApiService.registerToken(
+        token: 'token-abc',
+        platform: any(named: 'platform'),
+      ),
+    ).called(1);
   });
 
-  testWidgets('Signing in with permission not yet determined prompts once, then registers on success', (
-    tester,
-  ) async {
+  testWidgets('Signing in with permission not yet determined prompts once, then registers on success', (tester) async {
     final notificationService = MockNotificationService();
     when(() => notificationService.initialize()).thenAnswer((_) async {});
     when(() => notificationService.permissionStatus()).thenAnswer((_) async => AuthorizationStatus.notDetermined);
@@ -59,7 +65,10 @@ void main() {
 
     final deviceTokenApiService = MockDeviceTokenApiService();
     when(
-      () => deviceTokenApiService.registerToken(token: any(named: 'token'), platform: any(named: 'platform')),
+      () => deviceTokenApiService.registerToken(
+        token: any(named: 'token'),
+        platform: any(named: 'platform'),
+      ),
     ).thenAnswer((_) async => {'device_token_id': 'id-1'});
 
     await tester.pumpWidget(
@@ -72,7 +81,12 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => notificationService.requestPermission()).called(1);
-    verify(() => deviceTokenApiService.registerToken(token: 'token-xyz', platform: any(named: 'platform'))).called(1);
+    verify(
+      () => deviceTokenApiService.registerToken(
+        token: 'token-xyz',
+        platform: any(named: 'platform'),
+      ),
+    ).called(1);
   });
 
   testWidgets('Denied permission registers no token and the app remains usable (Step 6)', (tester) async {
@@ -96,10 +110,15 @@ void main() {
     await tester.pumpAndSettle();
 
     verifyNever(() => notificationService.requestPermission());
-    verifyNever(() => deviceTokenApiService.registerToken(token: any(named: 'token'), platform: any(named: 'platform')));
+    verifyNever(
+      () => deviceTokenApiService.registerToken(
+        token: any(named: 'token'),
+        platform: any(named: 'platform'),
+      ),
+    );
     // The app itself is still up and showing the real dashboard - not
     // stuck on an error screen because notifications are off.
-    expect(find.text('INAIVU'), findsOneWidget);
+    expect(find.text('Find work'), findsOneWidget);
   });
 
   testWidgets('11. A token refresh event re-registers the new token', (tester) async {
@@ -116,7 +135,10 @@ void main() {
 
     final deviceTokenApiService = MockDeviceTokenApiService();
     when(
-      () => deviceTokenApiService.registerToken(token: any(named: 'token'), platform: any(named: 'platform')),
+      () => deviceTokenApiService.registerToken(
+        token: any(named: 'token'),
+        platform: any(named: 'platform'),
+      ),
     ).thenAnswer((_) async => {'device_token_id': 'id-1'});
 
     await tester.pumpWidget(
@@ -127,11 +149,21 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    verify(() => deviceTokenApiService.registerToken(token: 'token-original', platform: any(named: 'platform'))).called(1);
+    verify(
+      () => deviceTokenApiService.registerToken(
+        token: 'token-original',
+        platform: any(named: 'platform'),
+      ),
+    ).called(1);
 
     refreshController.add('token-refreshed');
     await tester.pumpAndSettle();
 
-    verify(() => deviceTokenApiService.registerToken(token: 'token-refreshed', platform: any(named: 'platform'))).called(1);
+    verify(
+      () => deviceTokenApiService.registerToken(
+        token: 'token-refreshed',
+        platform: any(named: 'platform'),
+      ),
+    ).called(1);
   });
 }

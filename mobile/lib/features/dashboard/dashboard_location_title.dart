@@ -1,109 +1,83 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/theme/app_colors.dart';
+import '../../widgets/buttons/app_primary_button.dart';
 import 'device_location_controller.dart';
 
-/// The dashboard AppBar's title - the device's current "City, State"
-/// (via [DeviceLocationController]), not the static "EGO" wordmark this
-/// replaced. `AsyncData(null)` (permission denied/location off/geocoding
-/// came back empty) and `AsyncError` (a genuinely unexpected exception)
-/// both render the same neutral "Set your location" state.
+/// The home header's location control - the device's current area (via
+/// [DeviceLocationController]) or "Set location" when none is known.
+/// Tapping opens [showLocationPicker] ("use current location" or type an
+/// area manually - `DeviceLocationController.setManual`). This value also
+/// drives "nearby jobs"/"nearby workers" matching.
 ///
-/// Tapping (in any state) opens [_LocationDialog] - "use current
-/// location" (re-resolves from the device) or type a city manually
-/// (`DeviceLocationController.setManual`). This also drives "nearby
-/// jobs"/"nearby workers" matching (see `NearbyJobsSection`/
-/// `NearbyWorkersSection`), so a manual override matters beyond just
-/// what's shown here - it's the same fix for "device location is
-/// unavailable/wrong" either way.
+/// [pill] = the guest header's grey pill (screens 03/04); otherwise the
+/// compact inline "📍 Andheri East ▾" under the greeting (screens 10/15).
 class DashboardLocationTitle extends ConsumerWidget {
-  const DashboardLocationTitle({super.key});
+  const DashboardLocationTitle({super.key, this.pill = true});
+
+  final bool pill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(deviceLocationControllerProvider);
+    final label = switch (state) {
+      AsyncLoading() => 'Detecting…',
+      AsyncData(:final value?) => value.split(',').first.trim(),
+      _ => 'Set location',
+    };
 
-    return GestureDetector(
-      onTap: () => _showLocationDialog(context, ref),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.location_on, color: AppColors.accent, size: 20),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: switch (state) {
-                AsyncLoading() => const [
-                  Text(
-                    'Detecting location…',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-                AsyncData(:final value?) => [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          value,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const Icon(Icons.keyboard_arrow_down, size: 18),
-                    ],
-                  ),
-                  const Text('INAIVU', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                ],
-                // "Set your location" (not "Location unavailable") - the
-                // common case here is simply that the user hasn't picked
-                // one yet (permission not granted, or denied once), not
-                // an error condition, so the copy shouldn't read as one.
-                // The trailing chevron makes this tappable state visually
-                // consistent with the resolved-location row above.
-                _ => const [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Set your location',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Icon(Icons.keyboard_arrow_down, size: 18),
-                    ],
-                  ),
-                ],
-              },
-            ),
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.location_on_outlined, color: AppColors.accent, size: pill ? 19 : 17),
+        SizedBox(width: pill ? 6 : 3),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontWeight: pill ? FontWeight.w700 : FontWeight.w800, fontSize: pill ? 14 : 16.5),
           ),
-        ],
+        ),
+        const SizedBox(width: 4),
+        const Icon(Icons.keyboard_arrow_down_rounded, size: 19),
+      ],
+    );
+
+    if (!pill) {
+      return InkWell(onTap: () => showLocationPicker(context), borderRadius: BorderRadius.circular(8), child: content);
+    }
+    return Material(
+      color: AppColors.chip,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => showLocationPicker(context),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11), child: content),
       ),
     );
   }
-
-  void _showLocationDialog(BuildContext context, WidgetRef ref) {
-    final currentValue = ref.read(deviceLocationControllerProvider).value;
-    showDialog<void>(context: context, builder: (dialogContext) => _LocationDialog(currentValue: currentValue));
-  }
 }
 
-class _LocationDialog extends ConsumerStatefulWidget {
-  const _LocationDialog({required this.currentValue});
+/// Bottom sheet for choosing the area: detect from the device, or type it.
+Future<void> showLocationPicker(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheetContext) => const _LocationSheet(),
+  );
+}
 
-  final String? currentValue;
+class _LocationSheet extends ConsumerStatefulWidget {
+  const _LocationSheet();
 
   @override
-  ConsumerState<_LocationDialog> createState() => _LocationDialogState();
+  ConsumerState<_LocationSheet> createState() => _LocationSheetState();
 }
 
-class _LocationDialogState extends ConsumerState<_LocationDialog> {
-  late final _controller = TextEditingController(text: widget.currentValue ?? '');
+class _LocationSheetState extends ConsumerState<_LocationSheet> {
+  late final _controller = TextEditingController(text: ref.read(deviceLocationControllerProvider).value ?? '');
 
   @override
   void dispose() {
@@ -111,52 +85,81 @@ class _LocationDialogState extends ConsumerState<_LocationDialog> {
     super.dispose();
   }
 
+  void _save() {
+    final value = _controller.text.trim();
+    if (value.isEmpty) return;
+    ref.read(deviceLocationControllerProvider.notifier).setManual(value);
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(deviceLocationControllerProvider).isLoading;
 
-    return AlertDialog(
-      title: const Text('Set your location'),
-      content: Column(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(hintText: "e.g. 'Kochi, Kerala'", labelText: 'City'),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: isLoading
+          Text('Set your location', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 6),
+          Text('Used to show nearby work and workers.', style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 20),
+          Material(
+            color: AppColors.accentSoft,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: isLoading
                   ? null
                   : () async {
                       await ref.read(deviceLocationControllerProvider.notifier).retry();
                       if (context.mounted) Navigator.of(context).pop();
                     },
-              icon: isLoading
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.my_location, size: 18),
-              label: const Text('Use current location'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                      child: isLoading
+                          ? const Padding(
+                              padding: EdgeInsets.all(11),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.my_location_rounded, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Text('Use current location', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    ),
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
+                ),
+              ),
             ),
           ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _save(),
+            decoration: const InputDecoration(
+              hintText: 'Search area or city',
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 16, right: 8),
+                child: Icon(Icons.location_on_outlined, color: AppColors.accent),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          AppPrimaryButton(label: 'Save', onPressed: _save),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        TextButton(
-          onPressed: () {
-            final value = _controller.text.trim();
-            if (value.isEmpty) return;
-            ref.read(deviceLocationControllerProvider.notifier).setManual(value);
-            Navigator.of(context).pop();
-          },
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }

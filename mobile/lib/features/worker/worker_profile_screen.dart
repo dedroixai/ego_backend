@@ -1,51 +1,46 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/storage_exception.dart';
 import '../../core/providers.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/worker.dart';
 import '../../routing/route_paths.dart';
+import '../../services/storage/storage_service.dart';
 import '../../widgets/buttons/app_primary_button.dart';
 import '../../widgets/feedback/error_state.dart';
 import '../../widgets/feedback/loading_indicator.dart';
-import '../../widgets/inputs/app_text_field.dart';
+import '../../widgets/inaivu/inaivu_bottom_nav.dart';
+import '../../widgets/inaivu/inaivu_kit.dart';
+import '../../widgets/inaivu/profile_menu.dart';
 import '../../widgets/profile_avatar_picker.dart';
-import '../auth/sign_out_button.dart';
+import '../applications/my_applications_controller.dart';
+import '../dashboard/app_mode.dart';
+import '../dashboard/app_mode_controller.dart';
+import '../dashboard/device_location_controller.dart';
 import 'worker_profile_form_controller.dart';
 import 'worker_profile_image_controller.dart';
 import 'worker_profile_status_controller.dart';
 
-/// `/worker/profile` (Task 20 prerequisite) - `/worker/profile` was still
-/// a `PlaceholderScreen` (see `lib/routing/app_router.dart`'s history) -
-/// Task 17 Step 14 deliberately deferred a real Worker Profile screen
-/// ("Only provide the required flow, not a full profile feature") since
-/// nothing needed one yet. Task 20's Step 7 ("Update the Worker Profile
-/// UI... tap profile image") assumes one exists, so building it - as a
-/// direct mirror of the already-established `BusinessProfileScreen`
-/// (Task 18) - is this task's own necessary prerequisite, confirmed with
-/// the user before starting. No new backend/repository logic was needed:
-/// `WorkerRepository`/`WorkerApiService`/`WorkerProfileStatusController`
-/// all already existed (Tasks 14/16), untouched here except for the new
-/// `profileImageUrl` passthrough.
+/// `/worker/profile` - redesign screens 08 ("Tell us about you", the
+/// 2-step setup, also used for editing) and 14 ("My profile").
 ///
 ///   Widget -> WorkerProfileStatusController -> WorkerRepository
 ///   -> ApiClient -> GET /api/v1/workers/me -> FastAPI
 ///
-/// Same four states as Business Profile: loading, no profile (a create
-/// form - never auto-created), found (a read-only view + "Edit profile"),
+/// Four states: loading, no profile (the setup form - never
+/// auto-created), found (My profile + "Skills & experience" to edit),
 /// error+retry.
 class WorkerProfileScreen extends ConsumerStatefulWidget {
   const WorkerProfileScreen({super.key, this.redirectPath});
 
-  /// Set when reached via `/worker/profile?redirect=...` (Task 17 Step
-  /// 14's "No Worker Profile -> Worker Profile Setup -> Return to Job"
-  /// plumbing) - navigated to after a successful profile CREATE, exactly
-  /// like `SignInScreen`/`RegisterScreen` already do on successful
-  /// sign-in. Not used on an EDIT (a profile already existed - there was
-  /// nothing blocking the original action).
+  /// Where to go after a successful profile CREATE (e.g. back to the job
+  /// being applied to, or the onboarding flow's KYC step). Not used on an
+  /// EDIT.
   final String? redirectPath;
 
   @override
@@ -58,37 +53,36 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final status = ref.watch(workerProfileStatusProvider);
+    final found = status.value is WorkerProfileFound && !_editing;
+
+    Widget errorView(String message) => SafeArea(
+      child: Center(
+        child: ErrorState(message: message, onRetry: () => ref.read(workerProfileStatusProvider.notifier).refresh()),
+      ),
+    );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Worker profile'), actions: const [SignOutButton()]),
-      body: SafeArea(
-        child: status.when(
-          loading: () => const LoadingIndicator(message: 'Loading your worker profile...'),
-          error: (error, _) => Center(
-            child: ErrorState(
-              message: error is AppException ? error.message : 'Something went wrong. Please try again.',
-              onRetry: () => ref.read(workerProfileStatusProvider.notifier).refresh(),
-            ),
-          ),
-          data: (workerStatus) => switch (workerStatus) {
-            WorkerProfileLoading() => const LoadingIndicator(),
-            WorkerProfileMissing() => _WorkerProfileForm(redirectPath: widget.redirectPath),
-            WorkerProfileError(:final exception) => Center(
-              child: ErrorState(
-                message: exception.message,
-                onRetry: () => ref.read(workerProfileStatusProvider.notifier).refresh(),
-              ),
-            ),
-            WorkerProfileFound(:final worker) => _editing
-                ? _WorkerProfileForm(existing: worker, onCancel: () => setState(() => _editing = false))
+      extendBody: found,
+      body: status.when(
+        loading: () => const SafeArea(child: LoadingIndicator(message: 'Loading your worker profile...')),
+        error: (error, _) =>
+            errorView(error is AppException ? error.message : 'Something went wrong. Please try again.'),
+        data: (workerStatus) => switch (workerStatus) {
+          WorkerProfileLoading() => const SafeArea(child: LoadingIndicator()),
+          WorkerProfileMissing() => _WorkerSetupForm(redirectPath: widget.redirectPath),
+          WorkerProfileError(:final exception) => errorView(exception.message),
+          WorkerProfileFound(:final worker) =>
+            _editing
+                ? _WorkerSetupForm(existing: worker, onDone: () => setState(() => _editing = false))
                 : _WorkerProfileView(worker: worker, onEdit: () => setState(() => _editing = true)),
-          },
-        ),
+        },
       ),
+      bottomNavigationBar: found ? const InaivuBottomNav(current: NavTab.profile) : null,
     );
   }
 }
 
+/// Screen 14 - "My profile".
 class _WorkerProfileView extends ConsumerWidget {
   const _WorkerProfileView({required this.worker, required this.onEdit});
 
@@ -102,7 +96,7 @@ class _WorkerProfileView extends ConsumerWidget {
     if (!ok) {
       final error = ref.read(workerProfileImageControllerProvider).error;
       ref.read(workerProfileImageControllerProvider.notifier).reset();
-      if (error == null) return; // cancelled picker - silent no-op (Step 6)
+      if (error == null) return; // cancelled picker - silent no-op
 
       final message = switch (error) {
         StorageException() => error.message,
@@ -118,292 +112,490 @@ class _WorkerProfileView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
     final imageState = ref.watch(workerProfileImageControllerProvider);
+    final rating = double.tryParse(worker.rating ?? '');
+    final hiredCount = ref.watch(myApplicationsProvider).value?.where((a) => a.status == 'accepted').length;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
         children: [
-          Center(
-            child: ProfileAvatarPicker(
-              imageUrl: worker.profileImageUrl,
-              isLoading: imageState.isLoading,
-              onTap: () => _pickAndUploadImage(context, ref),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ProfileAvatarPicker(
+                name: worker.name,
+                imageUrl: worker.profileImageUrl,
+                isLoading: imageState.isLoading,
+                size: 84,
+                onTap: () => _pickAndUploadImage(context, ref),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(worker.name, style: Theme.of(context).textTheme.headlineMedium),
+                    if (worker.skills.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        worker.skills.take(3).join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    StatusPill(
+                      label: worker.verifiedBadge ? 'Verified' : 'Not verified yet',
+                      tone: worker.verifiedBadge ? PillTone.soft : PillTone.neutral,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Text(worker.name, style: textTheme.headlineMedium),
-          const SizedBox(height: AppSpacing.md),
-          if (worker.skills.isNotEmpty) ...[
-            _ProfileRow(icon: Icons.build_outlined, label: worker.skills.join(', ')),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          if (worker.serviceLocations.isNotEmpty) ...[
-            _ProfileRow(icon: Icons.location_on_outlined, label: worker.serviceLocations.join(', ')),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          if (worker.experience != null) ...[
-            _ProfileRow(icon: Icons.work_history_outlined, label: '${worker.experience} years experience'),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          if (worker.expectedWage != null) ...[
-            _ProfileRow(icon: Icons.payments_outlined, label: 'Expected wage: ₹${worker.expectedWage}'),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          if (worker.availability != null) ...[
-            _ProfileRow(icon: Icons.schedule_outlined, label: worker.availability!),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          if (worker.rating != null) _ProfileRow(icon: Icons.star_outline, label: 'Rating: ${worker.rating}'),
-          // Never shown: Firebase UID, user_id, bank_details (write-only
-          // server-side - `Worker` has no field to even hold it after a
-          // fetch, see lib/models/worker.dart), or any other
-          // internal/sensitive field.
-          const SizedBox(height: AppSpacing.lg),
-          AppPrimaryButton(label: 'Edit profile', onPressed: onEdit),
+          const SizedBox(height: 22),
+          DarkStatsRow(
+            stats: [
+              (hiredCount == null ? '—' : '$hiredCount', 'Times hired'),
+              (rating != null && rating > 0 ? '${rating.toStringAsFixed(1)}★' : '—', 'Rating'),
+              (worker.expectedWage != null ? formatRupees(worker.expectedWage) : '—', 'Expected / day'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          AccentCallout(
+            title: 'Switch to hiring',
+            subtitle: 'Use the same account to hire workers',
+            icon: Icons.swap_horiz_rounded,
+            onTap: () {
+              ref.read(appModeProvider.notifier).setMode(AppMode.business);
+              context.go(RoutePaths.dashboard);
+            },
+          ),
+          const SizedBox(height: 16),
+          ProfileMenu(
+            items: [
+              ProfileMenuItem(
+                icon: Icons.bolt_outlined,
+                label: 'Skills & experience',
+                value: worker.experience == null ? null : '${worker.experience} yrs',
+                onTap: onEdit,
+              ),
+              ProfileMenuItem(
+                icon: Icons.location_on_outlined,
+                label: 'Work areas',
+                value: worker.serviceLocations.isEmpty ? 'Add' : worker.serviceLocations.first,
+                onTap: onEdit,
+              ),
+              ProfileMenuItem(
+                icon: Icons.verified_user_outlined,
+                label: 'Verification',
+                value: worker.verifiedBadge ? 'Verified' : null,
+                onTap: () => context.push(RoutePaths.kyc),
+              ),
+              ProfileMenuItem(
+                icon: Icons.notifications_none_rounded,
+                label: 'Notifications',
+                onTap: () => context.push(RoutePaths.notifications),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const LogOutLink(),
         ],
       ),
     );
   }
 }
 
-class _ProfileRow extends StatelessWidget {
-  const _ProfileRow({required this.icon, required this.label});
+const _trades = ['Electrician', 'Plumber', 'Driver', 'Painter', 'Cook', 'Carpenter', 'Helper'];
+const _availabilityOptions = ['Full-time', 'Part-time', 'Weekends', 'Anytime'];
 
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
-      ],
-    );
-  }
-}
-
-/// Shared create/edit form - `existing == null` means "create"; non-null
-/// means "edit" (same pre-populate principle as Business Profile's form).
-/// `skills`/`serviceLocations` are comma-separated text input parsed to a
-/// list - `WorkerCreate`/`WorkerUpdate` (backend/app/schemas/worker.py)
-/// take a real list, not a delimited string; this is purely an input
-/// convenience, parsed before submission. `bank_details` is deliberately
-/// NOT a field here - same sensitive-field exclusion `BusinessProfileScreen`
-/// applies (nothing sensitive belongs in a general profile form).
-class _WorkerProfileForm extends ConsumerStatefulWidget {
-  const _WorkerProfileForm({this.existing, this.onCancel, this.redirectPath});
+/// Screen 08 - 2-step worker setup, shared by create (`existing == null`)
+/// and edit. Step 1: photo, name, trades, experience. Step 2: work areas,
+/// expected daily pay, availability. `bank_details` is deliberately never
+/// asked for here.
+class _WorkerSetupForm extends ConsumerStatefulWidget {
+  const _WorkerSetupForm({this.existing, this.onDone, this.redirectPath});
 
   final Worker? existing;
-  final VoidCallback? onCancel;
+  final VoidCallback? onDone;
   final String? redirectPath;
 
   @override
-  ConsumerState<_WorkerProfileForm> createState() => _WorkerProfileFormState();
+  ConsumerState<_WorkerSetupForm> createState() => _WorkerSetupFormState();
 }
 
-class _WorkerProfileFormState extends ConsumerState<_WorkerProfileForm> {
-  final _formKey = GlobalKey<FormState>();
+class _WorkerSetupFormState extends ConsumerState<_WorkerSetupForm> {
+  final _stepOneKey = GlobalKey<FormState>();
+  final _stepTwoKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(text: widget.existing?.name);
-  late final _skillsController = TextEditingController(text: widget.existing?.skills.join(', '));
-  late final _serviceLocationsController = TextEditingController(
-    text: widget.existing?.serviceLocations.join(', '),
+  late final TextEditingController _areasController;
+  late final _wageController = TextEditingController(
+    text: widget.existing?.expectedWage == null
+        ? null
+        : double.tryParse(widget.existing!.expectedWage!)?.round().toString(),
   );
-  late final _experienceController = TextEditingController(text: widget.existing?.experience?.toString());
-  late final _expectedWageController = TextEditingController(text: widget.existing?.expectedWage);
-  late final _availabilityController = TextEditingController(text: widget.existing?.availability);
+  late final Set<String> _skills = {...?widget.existing?.skills};
+  late String? _availability = widget.existing?.availability;
+  late int? _experience = widget.existing?.experience;
+  int _step = 1;
+
+  // Photo picked during CREATE - uploaded straight to Storage, then its
+  // URL goes into the create call (there's no profile to PATCH yet).
+  String? _newPhotoUrl;
+  bool _uploadingPhoto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Eager, not a lazy `late` initializer - `dispose` must never be the
+    // first thing to touch `ref`.
+    _areasController = TextEditingController(
+      text:
+          widget.existing?.serviceLocations.join(', ') ??
+          ref.read(deviceLocationControllerProvider).value?.split(',').first.trim(),
+    );
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _skillsController.dispose();
-    _serviceLocationsController.dispose();
-    _experienceController.dispose();
-    _expectedWageController.dispose();
-    _availabilityController.dispose();
+    _areasController.dispose();
+    _wageController.dispose();
     super.dispose();
   }
 
-  List<String> _parseList(String text) {
-    return text
-        .split(',')
-        .map((entry) => entry.trim())
-        .where((entry) => entry.isNotEmpty)
-        .toList();
+  int get _experienceIndex {
+    final years = _experience;
+    if (years == null) return -1;
+    if (years < 1) return 0;
+    if (years < 3) return 1;
+    return 2;
+  }
+
+  List<String> _parseList(String text) =>
+      text.split(',').map((entry) => entry.trim()).where((entry) => entry.isNotEmpty).toList();
+
+  Future<void> _pickPhoto() async {
+    if (widget.existing != null) {
+      final ok = await ref.read(workerProfileImageControllerProvider.notifier).pickAndUpload();
+      if (!mounted) return;
+      final error = ref.read(workerProfileImageControllerProvider).error;
+      if (!ok) ref.read(workerProfileImageControllerProvider.notifier).reset();
+      if (!ok && error != null) {
+        final message = switch (error) {
+          StorageException() => error.message,
+          AppException() => error.message,
+          _ => 'Something went wrong. Please try again.',
+        };
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+      return;
+    }
+
+    final firebaseUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+    if (firebaseUid == null) return;
+    final storage = ref.read(storageServiceProvider);
+    try {
+      final XFile? file = await storage.pickProfileImage();
+      if (file == null) return;
+      setState(() => _uploadingPhoto = true);
+      final url = await storage.uploadProfileImage(
+        firebaseUid: firebaseUid,
+        owner: ProfileImageOwner.worker,
+        file: file,
+      );
+      if (mounted) setState(() => _newPhotoUrl = url);
+    } on StorageException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  Future<void> _addOtherSkill() async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add your work'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'e.g. Welder'),
+          onSubmitted: (text) => Navigator.of(dialogContext).pop(text),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(controller.text), child: const Text('Add')),
+        ],
+      ),
+    );
+    controller.dispose();
+    final skill = value?.trim() ?? '';
+    if (skill.isNotEmpty && skill.length <= 100) setState(() => _skills.add(skill));
+  }
+
+  void _next() {
+    if (!(_stepOneKey.currentState?.validate() ?? false)) return;
+    setState(() => _step = 2);
+  }
+
+  void _back() {
+    if (_step == 2) {
+      setState(() => _step = 1);
+    } else if (widget.onDone != null) {
+      widget.onDone!();
+    } else if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RoutePaths.dashboard);
+    }
   }
 
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_stepTwoKey.currentState?.validate() ?? false)) return;
 
-    // Captured BEFORE the await, not read again afterward - on a
-    // successful CREATE, `notifier.create()` itself refreshes
-    // `workerProfileStatusProvider` (see its doc comment), and THAT
-    // triggers `WorkerProfileScreen` to rebuild and swap this very form
-    // out for the read-only view (`WorkerProfileMissing` -> `WorkerProfileFound`
-    // takes a different switch branch) - synchronously enough, in
-    // practice, that this State can already be disposed by the time
-    // `await` returns control here. `context`/`ref` would no longer be
-    // safe to use at that point; `router`/`scaffoldMessenger`/`notifier`/
-    // `authRepository` are plain objects that stay valid regardless
-    // (found via a real onboarding-flow test where the post-create
-    // redirect to KYC was silently never happening).
+    // Captured BEFORE the await - a successful CREATE refreshes
+    // `workerProfileStatusProvider`, which can dispose this form before
+    // `await` returns (see the old form's identical comment / the
+    // onboarding-flow test that caught it).
     final notifier = ref.read(workerProfileFormControllerProvider.notifier);
     final authRepository = ref.read(authRepositoryProvider);
     final router = GoRouter.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
 
     final name = _nameController.text.trim();
-    final skills = _parseList(_skillsController.text);
-    final serviceLocations = _parseList(_serviceLocationsController.text);
-    final experienceText = _experienceController.text.trim();
-    final expectedWageText = _expectedWageController.text.trim();
-    final availability = _availabilityController.text.trim().isEmpty ? null : _availabilityController.text.trim();
+    final skills = _skills.toList();
+    final areas = _parseList(_areasController.text);
+    final wage = _wageController.text.trim().isEmpty ? null : _wageController.text.trim();
 
     final Object? error;
     if (widget.existing == null) {
       error = await notifier.create(
         name: name,
         skills: skills,
-        serviceLocations: serviceLocations,
-        experience: experienceText.isEmpty ? null : int.tryParse(experienceText),
-        expectedWage: expectedWageText.isEmpty ? null : expectedWageText,
-        availability: availability,
+        serviceLocations: areas,
+        experience: _experience,
+        expectedWage: wage,
+        availability: _availability,
+        profileImageUrl: _newPhotoUrl,
       );
     } else {
       error = await notifier.updateProfile(
         name: name,
         skills: skills,
-        serviceLocations: serviceLocations,
-        experience: experienceText.isEmpty ? null : int.tryParse(experienceText),
-        expectedWage: expectedWageText.isEmpty ? null : expectedWageText,
-        availability: availability,
+        serviceLocations: areas,
+        experience: _experience,
+        expectedWage: wage,
+        availability: _availability,
       );
     }
 
     if (error != null) {
       notifier.reset();
-
-      // Same stale-local-session fix applied consistently across every
-      // profile/action controller since Task 18 (see
-      // `CreateJobScreen._submit`'s identical comment).
       if (error is UnauthorizedException) {
         await authRepository.signOut();
         router.go('${RoutePaths.signIn}?redirect=${Uri.encodeComponent(RoutePaths.workerProfile)}');
         return;
       }
-
       final message = error is AppException ? error.message : 'Something went wrong. Please try again.';
       scaffoldMessenger.showSnackBar(SnackBar(content: Text(message)));
       return;
     }
 
-    // Create succeeded and a `redirect` was carried through from
-    // `/worker/profile?redirect=...` (Task 17's "return to the job" flow,
-    // e.g. from `ApplyButton`, or the onboarding flow's "continue to
-    // KYC") - go there now, the same way `SignInScreen`/`RegisterScreen`
-    // do on success. Never applies on an EDIT (`widget.existing != null`)
-    // - nothing was blocking the original action in that case.
     if (widget.existing == null && widget.redirectPath != null) {
       router.go(widget.redirectPath!);
       return;
     }
-
-    widget.onCancel?.call(); // editing -> back to the view
+    widget.onDone?.call();
   }
 
   @override
   Widget build(BuildContext context) {
-    final formState = ref.watch(workerProfileFormControllerProvider);
-    final isLoading = formState.isLoading;
+    final isLoading = ref.watch(workerProfileFormControllerProvider).isLoading;
     final isEditing = widget.existing != null;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              isEditing ? 'Edit worker profile' : 'Create your worker profile',
-              style: Theme.of(context).textTheme.headlineMedium,
+    return SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: StepHeader(step: _step, total: 2, onBack: isLoading ? null : _back),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+              child: _step == 1 ? _buildStepOne(isEditing, isLoading) : _buildStepTwo(isLoading),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            AppTextField(
-              label: 'Name',
-              controller: _nameController,
-              enabled: !isLoading,
-              validator: (value) {
-                final text = value?.trim() ?? '';
-                if (text.isEmpty) return 'Name is required';
-                if (text.length > 255) return 'Name must be 255 characters or fewer';
-                return null;
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Skills (comma-separated)',
-              controller: _skillsController,
-              enabled: !isLoading,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Service locations (comma-separated)',
-              controller: _serviceLocationsController,
-              enabled: !isLoading,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Years of experience (optional)',
-              controller: _experienceController,
-              enabled: !isLoading,
-              keyboardType: TextInputType.number,
-              validator: (value) {
-                final text = value?.trim() ?? '';
-                if (text.isEmpty) return null;
-                final parsed = int.tryParse(text);
-                if (parsed == null || parsed < 0) return 'Enter a valid number of years';
-                return null;
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Expected wage (optional)',
-              controller: _expectedWageController,
-              enabled: !isLoading,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              validator: (value) {
-                final text = value?.trim() ?? '';
-                if (text.isEmpty) return null;
-                final parsed = num.tryParse(text);
-                if (parsed == null || parsed < 0) return 'Enter a valid wage';
-                return null;
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Availability (optional)',
-              controller: _availabilityController,
-              enabled: !isLoading,
-              validator: (value) =>
-                  (value != null && value.length > 30) ? 'Availability must be 30 characters or fewer' : null,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            AppPrimaryButton(
-              label: isEditing ? 'Save changes' : 'Create profile',
-              isLoading: isLoading,
-              onPressed: _submit,
-            ),
-            if (widget.onCancel != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              TextButton(onPressed: isLoading ? null : widget.onCancel, child: const Text('Cancel')),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: _step == 1
+                ? AppPrimaryButton(label: 'Continue', onPressed: isLoading ? null : _next)
+                : AppPrimaryButton(
+                    label: isEditing ? 'Save changes' : 'Create profile',
+                    isLoading: isLoading,
+                    onPressed: _uploadingPhoto ? null : _submit,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepOne(bool isEditing, bool isLoading) {
+    final imageState = ref.watch(workerProfileImageControllerProvider);
+    // Editing reads the live profile (a photo change refreshes it);
+    // creating shows the photo just uploaded for the new profile.
+    final status = ref.watch(workerProfileStatusProvider).value;
+    final photoUrl = isEditing
+        ? (status is WorkerProfileFound ? status.worker.profileImageUrl : widget.existing?.profileImageUrl)
+        : _newPhotoUrl;
+
+    return Form(
+      key: _stepOneKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(isEditing ? 'Edit your profile' : 'Tell us about you', style: Theme.of(context).textTheme.headlineLarge),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              ProfileAvatarPicker(
+                imageUrl: photoUrl,
+                isLoading: _uploadingPhoto || imageState.isLoading,
+                size: 80,
+                placeholderIcon: Icons.add_a_photo_outlined,
+                onTap: _pickPhoto,
+              ),
+              const SizedBox(width: 18),
+              const Expanded(
+                child: Text(
+                  'A clear photo helps employers trust and hire you.',
+                  style: TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.4),
+                ),
+              ),
             ],
-          ],
-        ),
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('Full name'),
+          TextFormField(
+            key: const Key('worker-name-field'),
+            controller: _nameController,
+            enabled: !isLoading,
+            textCapitalization: TextCapitalization.words,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            decoration: const InputDecoration(hintText: 'Your name'),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return 'Name is required';
+              if (text.length > 255) return 'Name must be 255 characters or fewer';
+              return null;
+            },
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('What work do you do?'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 10,
+            children: [
+              for (final trade in {..._trades, ..._skills})
+                ChoicePill(
+                  label: trade,
+                  selected: _skills.contains(trade),
+                  onTap: isLoading
+                      ? null
+                      : () => setState(() => _skills.contains(trade) ? _skills.remove(trade) : _skills.add(trade)),
+                ),
+              ChoicePill(label: '+ Other', selected: false, onTap: isLoading ? null : _addOtherSkill),
+            ],
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('Experience'),
+          SegmentedPills(
+            labels: const ['< 1 yr', '1–3 yrs', '3+ yrs'],
+            selectedIndex: _experienceIndex,
+            height: 46,
+            onChanged: (index) => setState(() {
+              // Keep an exact existing value when its bucket is re-tapped.
+              if (index == _experienceIndex) return;
+              _experience = const [0, 1, 3][index];
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepTwo(bool isLoading) {
+    return Form(
+      key: _stepTwoKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Where do you work?', style: Theme.of(context).textTheme.headlineLarge),
+          const SizedBox(height: 22),
+          const FieldLabel('Work areas'),
+          TextFormField(
+            key: const Key('worker-areas-field'),
+            controller: _areasController,
+            enabled: !isLoading,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              hintText: 'e.g. Andheri, Bandra',
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 16, right: 8),
+                child: Icon(Icons.location_on_outlined, color: AppColors.accent),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('Expected pay per day', optional: true),
+          TextFormField(
+            key: const Key('worker-wage-field'),
+            controller: _wageController,
+            enabled: !isLoading,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            decoration: const InputDecoration(
+              hintText: '900',
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 20, right: 6),
+                child: Text('₹', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              ),
+              prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+            ),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return null;
+              final parsed = num.tryParse(text);
+              if (parsed == null || parsed < 0) return 'Enter a valid amount';
+              return null;
+            },
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('Availability', optional: true),
+          Wrap(
+            spacing: 8,
+            runSpacing: 10,
+            children: [
+              for (final option in {..._availabilityOptions, ?_availability})
+                ChoicePill(
+                  label: option,
+                  selected: _availability == option,
+                  onTap: isLoading
+                      ? null
+                      : () => setState(() => _availability = _availability == option ? null : option),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

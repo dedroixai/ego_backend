@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/storage_exception.dart';
 import '../../core/providers.dart';
@@ -12,41 +11,26 @@ import '../../routing/route_paths.dart';
 import '../../widgets/buttons/app_primary_button.dart';
 import '../../widgets/feedback/error_state.dart';
 import '../../widgets/feedback/loading_indicator.dart';
-import '../../widgets/inputs/app_text_field.dart';
+import '../../widgets/inaivu/inaivu_bottom_nav.dart';
+import '../../widgets/inaivu/inaivu_kit.dart';
+import '../../widgets/inaivu/profile_menu.dart';
 import '../../widgets/profile_avatar_picker.dart';
-import '../auth/sign_out_button.dart';
+import '../dashboard/app_mode.dart';
+import '../dashboard/app_mode_controller.dart';
+import '../dashboard/device_location_controller.dart';
 import 'business_profile_form_controller.dart';
 import 'business_profile_image_controller.dart';
 import 'business_profile_status_controller.dart';
+import 'my_jobs_controller.dart';
 
-/// `/business/profile` (Task 18 Steps 2-4) - retrieves the authenticated
-/// Business profile via the existing `BusinessProfileStatusController`
-/// (Task 16 - not duplicated here) and renders exactly one of four real
-/// states (Step 3):
-///
-///   Widget -> BusinessProfileStatusController -> BusinessRepository
-///   -> ApiClient -> GET /api/v1/businesses/me -> FastAPI
-///
-/// - Loading -> `LoadingIndicator`.
-/// - No profile (`404`) -> a "Create Business Profile" form. A profile is
-///   NEVER created automatically - Step 3's own instruction, and there is
-///   no backend auto-creation behavior to defer to either
-///   (`docs/user-role-architecture.md`: `POST /businesses/me` is the only
-///   way one comes into existence, always an explicit user action).
-/// - Existing profile -> a read-only view + "Edit profile", which swaps
-///   in the same form pre-populated (Step 11's "pre-populate the form"
-///   principle, reused here for consistency even though Step 11 itself is
-///   about jobs).
-/// - Error -> `ErrorState` with retry - never hidden (Task 17 Step 7's
-///   principle, applied the same way here).
+/// `/business/profile` - redesign screen 09 ("Set up your business", a
+/// 2-step setup also used for editing) and the business's own profile
+/// page. Same four states as the worker profile: loading, no profile (the
+/// setup form), found (profile page), error+retry.
 class BusinessProfileScreen extends ConsumerStatefulWidget {
   const BusinessProfileScreen({super.key, this.redirectPath});
 
-  /// Set when reached via `/business/profile?redirect=...` - same
-  /// "return to wherever this was needed for" plumbing as
-  /// `WorkerProfileScreen.redirectPath` (see its doc comment), reused
-  /// here for the registration/onboarding flow ("Hire people" -> create
-  /// business profile -> continue on to KYC/dashboard).
+  /// Where to go after a successful profile CREATE. Not used on an EDIT.
   final String? redirectPath;
 
   @override
@@ -59,33 +43,31 @@ class _BusinessProfileScreenState extends ConsumerState<BusinessProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final status = ref.watch(businessProfileStatusProvider);
+    final found = status.value is BusinessProfileFound && !_editing;
+
+    Widget errorView(String message) => SafeArea(
+      child: Center(
+        child: ErrorState(message: message, onRetry: () => ref.read(businessProfileStatusProvider.notifier).refresh()),
+      ),
+    );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Business profile'), actions: const [SignOutButton()]),
-      body: SafeArea(
-        child: status.when(
-          loading: () => const LoadingIndicator(message: 'Loading your business profile...'),
-          error: (error, _) => Center(
-            child: ErrorState(
-              message: error is AppException ? error.message : 'Something went wrong. Please try again.',
-              onRetry: () => ref.read(businessProfileStatusProvider.notifier).refresh(),
-            ),
-          ),
-          data: (businessStatus) => switch (businessStatus) {
-            BusinessProfileLoading() => const LoadingIndicator(),
-            BusinessProfileMissing() => _BusinessProfileForm(redirectPath: widget.redirectPath),
-            BusinessProfileError(:final exception) => Center(
-              child: ErrorState(
-                message: exception.message,
-                onRetry: () => ref.read(businessProfileStatusProvider.notifier).refresh(),
-              ),
-            ),
-            BusinessProfileFound(:final business) => _editing
-                ? _BusinessProfileForm(existing: business, onCancel: () => setState(() => _editing = false))
+      extendBody: found,
+      body: status.when(
+        loading: () => const SafeArea(child: LoadingIndicator(message: 'Loading your business profile...')),
+        error: (error, _) =>
+            errorView(error is AppException ? error.message : 'Something went wrong. Please try again.'),
+        data: (businessStatus) => switch (businessStatus) {
+          BusinessProfileLoading() => const SafeArea(child: LoadingIndicator()),
+          BusinessProfileMissing() => _BusinessSetupForm(redirectPath: widget.redirectPath),
+          BusinessProfileError(:final exception) => errorView(exception.message),
+          BusinessProfileFound(:final business) =>
+            _editing
+                ? _BusinessSetupForm(existing: business, onDone: () => setState(() => _editing = false))
                 : _BusinessProfileView(business: business, onEdit: () => setState(() => _editing = true)),
-          },
-        ),
+        },
       ),
+      bottomNavigationBar: found ? const InaivuBottomNav(current: NavTab.profile) : null,
     );
   }
 }
@@ -103,12 +85,8 @@ class _BusinessProfileView extends ConsumerWidget {
     if (!ok) {
       final error = ref.read(businessProfileImageControllerProvider).error;
       ref.read(businessProfileImageControllerProvider.notifier).reset();
-      if (error == null) return; // cancelled picker - silent no-op (Step 6)
+      if (error == null) return; // cancelled picker - silent no-op
 
-      // `StorageException` (image pick/Storage upload) and `AppException`
-      // (the follow-up backend PATCH) are two separate hierarchies (Step
-      // 16) - both are already UI-safe messages, just from different
-      // layers of the same pick -> upload -> save flow.
       final message = switch (error) {
         StorageException() => error.message,
         AppException() => error.message,
@@ -123,89 +101,136 @@ class _BusinessProfileView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
     final imageState = ref.watch(businessProfileImageControllerProvider);
+    final jobs = ref.watch(myJobsProvider).value;
+    final rating = double.tryParse(business.rating ?? '');
+    final name = business.businessName ?? 'Your business';
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
         children: [
-          Center(
-            child: ProfileAvatarPicker(
-              imageUrl: business.profileImageUrl,
-              isLoading: imageState.isLoading,
-              placeholderIcon: Icons.storefront,
-              onTap: () => _pickAndUploadImage(context, ref),
-            ),
+          Row(
+            children: [
+              ProfileAvatarPicker(
+                name: name,
+                imageUrl: business.profileImageUrl,
+                isLoading: imageState.isLoading,
+                size: 84,
+                square: true,
+                color: AppColors.accent,
+                onTap: () => _pickAndUploadImage(context, ref),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: Theme.of(context).textTheme.headlineMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      AccountType.label(business.accountType),
+                      style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: 8),
+                    StatusPill(
+                      label: business.verifiedBadge ? 'Verified business' : 'Not verified yet',
+                      tone: business.verifiedBadge ? PillTone.soft : PillTone.neutral,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Text(business.businessName ?? 'Business profile', style: textTheme.headlineMedium),
-          const SizedBox(height: AppSpacing.md),
-          _ProfileRow(icon: Icons.storefront_outlined, label: AccountType.label(business.accountType)),
-          const SizedBox(height: AppSpacing.sm),
-          if (business.address != null) ...[
-            _ProfileRow(icon: Icons.location_on_outlined, label: business.address!),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          if (business.verificationLevel != null) ...[
-            _ProfileRow(icon: Icons.verified_outlined, label: business.verificationLevel!),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          if (business.rating != null) _ProfileRow(icon: Icons.star_outline, label: 'Rating: ${business.rating}'),
-          // Never shown: Firebase UID, user_id, created_at, or any other
-          // internal/ownership field (Step 4) - `Business`
-          // (lib/models/business.dart) mirrors `HiringPartyResponse`
-          // exactly and simply has no such field to accidentally render.
-          const SizedBox(height: AppSpacing.lg),
-          AppPrimaryButton(label: 'Edit profile', onPressed: onEdit),
+          const SizedBox(height: 22),
+          DarkStatsRow(
+            stats: [
+              (jobs == null ? '—' : '${jobs.where((job) => job.isOpen).length}', 'Active jobs'),
+              (jobs == null ? '—' : '${jobs.length}', 'Jobs posted'),
+              (rating != null && rating > 0 ? '${rating.toStringAsFixed(1)}★' : '—', 'Rating'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          AccentCallout(
+            title: 'Switch to finding work',
+            subtitle: 'Use the same account to find jobs',
+            icon: Icons.swap_horiz_rounded,
+            onTap: () {
+              ref.read(appModeProvider.notifier).setMode(AppMode.worker);
+              context.go(RoutePaths.dashboard);
+            },
+          ),
+          const SizedBox(height: 16),
+          ProfileMenu(
+            items: [
+              ProfileMenuItem(icon: Icons.storefront_outlined, label: 'Business details', onTap: onEdit),
+              ProfileMenuItem(
+                icon: Icons.location_on_outlined,
+                label: 'Work address',
+                value: business.address == null ? 'Add' : shortPlace(business.address!),
+                onTap: onEdit,
+              ),
+              ProfileMenuItem(
+                icon: Icons.work_outline_rounded,
+                label: 'My jobs',
+                value: jobs == null ? null : '${jobs.length}',
+                onTap: () => context.go(RoutePaths.businessJobs),
+              ),
+              ProfileMenuItem(
+                icon: Icons.verified_user_outlined,
+                label: 'Verification',
+                value: business.verificationLevel,
+                onTap: () => context.push(RoutePaths.kyc),
+              ),
+              ProfileMenuItem(
+                icon: Icons.notifications_none_rounded,
+                label: 'Notifications',
+                onTap: () => context.push(RoutePaths.notifications),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const LogOutLink(),
         ],
       ),
     );
   }
 }
 
-class _ProfileRow extends StatelessWidget {
-  const _ProfileRow({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
-      ],
-    );
-  }
-}
-
-/// Shared create/edit form - `existing == null` means "create" (Step 3's
-/// "Create Business Profile"); non-null means "edit" (Step 11's
-/// pre-populate principle). Only `business_name`/`address` are editable
-/// fields - see `BusinessProfileFormController`'s doc comment for why
-/// `account_type` isn't a form field at all.
-class _BusinessProfileForm extends ConsumerStatefulWidget {
-  const _BusinessProfileForm({this.existing, this.onCancel, this.redirectPath});
+/// Screen 09 - 2-step business setup, shared by create and edit. Step 1:
+/// business name + work address. Step 2 (create only): account type,
+/// which the backend requires.
+class _BusinessSetupForm extends ConsumerStatefulWidget {
+  const _BusinessSetupForm({this.existing, this.onDone, this.redirectPath});
 
   final Business? existing;
-  final VoidCallback? onCancel;
+  final VoidCallback? onDone;
   final String? redirectPath;
 
   @override
-  ConsumerState<_BusinessProfileForm> createState() => _BusinessProfileFormState();
+  ConsumerState<_BusinessSetupForm> createState() => _BusinessSetupFormState();
 }
 
-class _BusinessProfileFormState extends ConsumerState<_BusinessProfileForm> {
+class _BusinessSetupFormState extends ConsumerState<_BusinessSetupForm> {
   final _formKey = GlobalKey<FormState>();
   late final _businessNameController = TextEditingController(text: widget.existing?.businessName);
-  late final _addressController = TextEditingController(text: widget.existing?.address);
-  // Only asked once, at creation (see `AccountType`'s doc comment) - an
-  // existing profile already has a real value, an edit never changes it.
+  late final TextEditingController _addressController;
   String? _accountType;
+  int _step = 1;
+
+  bool get _isEditing => widget.existing != null;
+  int get _totalSteps => _isEditing ? 1 : 2;
+
+  @override
+  void initState() {
+    super.initState();
+    // Eager, not a lazy `late` initializer - `dispose` must never be the
+    // first thing to touch `ref`.
+    _addressController = TextEditingController(
+      text: widget.existing?.address ?? ref.read(deviceLocationControllerProvider).value,
+    );
+  }
 
   @override
   void dispose() {
@@ -214,19 +239,33 @@ class _BusinessProfileFormState extends ConsumerState<_BusinessProfileForm> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  void _back() {
+    if (_step == 2) {
+      setState(() => _step = 1);
+    } else if (widget.onDone != null) {
+      widget.onDone!();
+    } else if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RoutePaths.dashboard);
+    }
+  }
+
+  void _continue() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (widget.existing == null && _accountType == null) {
+    if (_isEditing) {
+      _submit();
+    } else {
+      setState(() => _step = 2);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_isEditing && _accountType == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please choose an account type')));
       return;
     }
 
-    // Captured BEFORE the await, not read again afterward - see
-    // `WorkerProfileScreen._WorkerProfileForm._submit`'s identical
-    // comment for why (a successful CREATE's own status-refresh can
-    // dispose this State before the await returns, found via a real
-    // onboarding-flow test where the post-create redirect to KYC was
-    // silently never firing).
     final notifier = ref.read(businessProfileFormControllerProvider.notifier);
     final authRepository = ref.read(authRepositoryProvider);
     final router = GoRouter.of(context);
@@ -236,7 +275,7 @@ class _BusinessProfileFormState extends ConsumerState<_BusinessProfileForm> {
     final address = _addressController.text.trim().isEmpty ? null : _addressController.text.trim();
 
     final Object? error;
-    if (widget.existing == null) {
+    if (!_isEditing) {
       error = await notifier.create(accountType: _accountType!, businessName: businessName, address: address);
     } else {
       error = await notifier.updateProfile(businessName: businessName, address: address);
@@ -244,114 +283,132 @@ class _BusinessProfileFormState extends ConsumerState<_BusinessProfileForm> {
 
     if (error != null) {
       notifier.reset();
-
-      // See `CreateJobScreen._submit`'s identical comment - same rare
-      // stale-local-session case `ApplyButton` (Task 17 Step 16) handles.
       if (error is UnauthorizedException) {
         await authRepository.signOut();
         router.go('${RoutePaths.signIn}?redirect=${Uri.encodeComponent(RoutePaths.businessProfile)}');
         return;
       }
-
       final message = error is AppException ? error.message : 'Something went wrong. Please try again.';
       scaffoldMessenger.showSnackBar(SnackBar(content: Text(message)));
       return;
     }
 
-    // Created (not edited) with somewhere to go next - the onboarding
-    // flow's "Hire people" -> create profile -> continue to KYC/wherever
-    // the original protected action wanted (same mechanism
-    // `WorkerProfileScreen`'s identical block already established).
-    if (widget.existing == null && widget.redirectPath != null) {
+    if (!_isEditing && widget.redirectPath != null) {
       router.go(widget.redirectPath!);
       return;
     }
-
-    widget.onCancel?.call(); // editing -> back to the view
+    widget.onDone?.call();
   }
 
   @override
   Widget build(BuildContext context) {
-    final formState = ref.watch(businessProfileFormControllerProvider);
-    final isLoading = formState.isLoading;
-    final isEditing = widget.existing != null;
+    final isLoading = ref.watch(businessProfileFormControllerProvider).isLoading;
+    final onLastStep = _step == _totalSteps;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              isEditing ? 'Edit business profile' : 'Create your business profile',
-              style: Theme.of(context).textTheme.headlineMedium,
+    return SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: StepHeader(step: _step, total: _totalSteps, onBack: isLoading ? null : _back),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+              child: _step == 1 ? _buildDetails(isLoading) : _buildAccountType(isLoading),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            if (!isEditing) ...[
-              Text("What best describes you?", style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: AppSpacing.sm),
-              _AccountTypeOption(
-                icon: Icons.apartment_outlined,
-                title: 'Company / Organization',
-                subtitle: 'A registered business hiring staff',
-                selected: _accountType == AccountType.company,
-                enabled: !isLoading,
-                onTap: () => setState(() => _accountType = AccountType.company),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _AccountTypeOption(
-                icon: Icons.home_outlined,
-                title: 'Individual / Household',
-                subtitle: 'Hiring for personal or household work',
-                selected: _accountType == AccountType.individual,
-                enabled: !isLoading,
-                onTap: () => setState(() => _accountType = AccountType.individual),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
-            AppTextField(
-              label: 'Business name (optional)',
-              controller: _businessNameController,
-              enabled: !isLoading,
-              validator: (value) =>
-                  (value != null && value.length > 255) ? 'Business name must be 255 characters or fewer' : null,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Address (optional)',
-              controller: _addressController,
-              enabled: !isLoading,
-              validator: (value) =>
-                  (value != null && value.length > 500) ? 'Address must be 500 characters or fewer' : null,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            AppPrimaryButton(
-              label: isEditing ? 'Save changes' : 'Create profile',
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: AppPrimaryButton(
+              label: _isEditing ? 'Save changes' : (onLastStep ? 'Create profile' : 'Continue'),
               isLoading: isLoading,
-              onPressed: _submit,
+              onPressed: _step == 1 ? _continue : _submit,
             ),
-            if (widget.onCancel != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              TextButton(onPressed: isLoading ? null : widget.onCancel, child: const Text('Cancel')),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildDetails(bool isLoading) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _isEditing ? 'Edit your business' : 'Set up your business',
+            style: Theme.of(context).textTheme.headlineLarge,
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('Business name', optional: true),
+          TextFormField(
+            key: const Key('business-name-field'),
+            controller: _businessNameController,
+            enabled: !isLoading,
+            textCapitalization: TextCapitalization.words,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            decoration: const InputDecoration(hintText: 'e.g. Sharma Builders'),
+            validator: (value) =>
+                (value != null && value.length > 255) ? 'Business name must be 255 characters or fewer' : null,
+          ),
+          const SizedBox(height: 22),
+          const FieldLabel('Work address', optional: true),
+          TextFormField(
+            key: const Key('business-address-field'),
+            controller: _addressController,
+            enabled: !isLoading,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              hintText: 'Search area or street',
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 16, right: 8),
+                child: Icon(Icons.location_on_outlined, color: AppColors.accent),
+              ),
+            ),
+            validator: (value) =>
+                (value != null && value.length > 500) ? 'Address must be 500 characters or fewer' : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountType(bool isLoading) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('How are you hiring?', style: Theme.of(context).textTheme.headlineLarge),
+        const SizedBox(height: 8),
+        Text('This helps workers know who they will work for.', style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 22),
+        _AccountTypeOption(
+          icon: Icons.apartment_outlined,
+          title: 'Company / Organization',
+          subtitle: 'A registered business hiring staff',
+          selected: _accountType == AccountType.company,
+          onTap: isLoading ? null : () => setState(() => _accountType = AccountType.company),
+        ),
+        const SizedBox(height: 12),
+        _AccountTypeOption(
+          icon: Icons.home_outlined,
+          title: 'Individual / Household',
+          subtitle: 'Hiring for personal or household work',
+          selected: _accountType == AccountType.individual,
+          onTap: isLoading ? null : () => setState(() => _accountType = AccountType.individual),
+        ),
+      ],
     );
   }
 }
 
-/// One selectable card in the create-form's "what best describes you?"
-/// choice - see `AccountType`'s doc comment for why this exists (a real
-/// product decision, not backend-enforced).
 class _AccountTypeOption extends StatelessWidget {
   const _AccountTypeOption({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.selected,
-    required this.enabled,
     required this.onTap,
   });
 
@@ -359,39 +416,53 @@ class _AccountTypeOption extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final foreground = selected ? Colors.white : AppColors.textPrimary;
     return Material(
-      color: selected ? AppColors.accent.withValues(alpha: 0.08) : AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
+      color: selected ? AppColors.primary : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: selected ? BorderSide.none : const BorderSide(color: AppColors.border),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: enabled ? onTap : null,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? AppColors.accent : AppColors.border, width: selected ? 2 : 1),
-          ),
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              Icon(icon, color: selected ? AppColors.accent : AppColors.textSecondary),
-              const SizedBox(width: AppSpacing.md),
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.accent : AppColors.accentSoft,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: selected ? Colors.white : AppColors.accentDeep),
+              ),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      title,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: foreground),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12.5, color: selected ? Colors.white70 : AppColors.textSecondary),
+                    ),
                   ],
                 ),
               ),
               Icon(
-                selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                color: selected ? AppColors.accent : AppColors.textSecondary,
+                selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                color: selected ? AppColors.accent : AppColors.textTertiary,
               ),
             ],
           ),

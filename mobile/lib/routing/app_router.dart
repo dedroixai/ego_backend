@@ -2,10 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/providers.dart';
+import '../features/applications/application_sent_screen.dart';
 import '../features/applications/my_applications_screen.dart';
 import '../features/auth/kyc_placeholder_screen.dart';
+import '../features/auth/location_permission_screen.dart';
 import '../features/auth/role_selection_screen.dart';
 import '../features/auth/sign_in_screen.dart';
+import '../features/auth/welcome_screen.dart';
 import '../features/business/applicants_screen.dart';
 import '../features/business/application_details_screen.dart';
 import '../features/business/business_profile_screen.dart';
@@ -45,11 +48,18 @@ import 'route_paths.dart';
 /// stream already are. `authStateProvider`'s three-state `AuthState`
 /// (including `initializing`) is what a widget renders (e.g. a future
 /// splash/loading treatment), not what this redirect branches on.
+/// Where a cold launch starts - the redesign's welcome/role picker.
+/// Overridable so widget tests can start on another route.
+final initialLocationProvider = Provider<String>((ref) => RoutePaths.welcome);
+
 final goRouterProvider = Provider<GoRouter>((ref) {
   final authRepository = ref.watch(authRepositoryProvider);
 
   return GoRouter(
-    initialLocation: RoutePaths.dashboard,
+    // A cold launch opens on the redesign's welcome/role picker; a
+    // signed-in user is bounced straight past it to the dashboard (see
+    // `redirect` below).
+    initialLocation: ref.watch(initialLocationProvider),
     // Re-run `redirect` whenever Firebase's auth state actually changes
     // (sign-in completes elsewhere, token expires and sign-out fires,
     // etc.) - not just on the next manual navigation.
@@ -68,6 +78,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         return '${RoutePaths.signIn}?redirect=${Uri.encodeComponent(targetPath)}';
       }
 
+      if (targetPath == RoutePaths.welcome && isSignedIn) {
+        return RoutePaths.dashboard;
+      }
+
       if (isAuthRoute && isSignedIn) {
         // Already signed in - no reason to show sign-in; honor a pending
         // `redirect` param if present, else go to the dashboard.
@@ -78,6 +92,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       return null; // no redirect - proceed as requested
     },
     routes: [
+      GoRoute(path: RoutePaths.welcome, builder: (context, state) => const WelcomeScreen()),
       GoRoute(path: RoutePaths.dashboard, builder: (context, state) => const DashboardScreen()),
       GoRoute(
         path: RoutePaths.signIn,
@@ -124,6 +139,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => ApplicationDetailsScreen(applicationId: state.pathParameters['applicationId']!),
       ),
       GoRoute(path: RoutePaths.applications, builder: (context, state) => const MyApplicationsScreen()),
+      GoRoute(
+        path: RoutePaths.applicationSent,
+        builder: (context, state) => ApplicationSentScreen(jobId: state.pathParameters['jobId']!),
+      ),
       GoRoute(path: RoutePaths.notifications, builder: (context, state) => const NotificationsScreen()),
       GoRoute(
         path: RoutePaths.chat,
@@ -136,6 +155,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.roleSelection,
         builder: (context, state) => RoleSelectionScreen(redirectPath: state.uri.queryParameters['redirect']),
+      ),
+      GoRoute(
+        path: RoutePaths.locationPermission,
+        builder: (context, state) => LocationPermissionScreen(redirectPath: state.uri.queryParameters['redirect']),
       ),
       GoRoute(
         path: RoutePaths.kyc,

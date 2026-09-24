@@ -22,7 +22,10 @@ class SkeletonJobList extends StatefulWidget {
 class _SkeletonJobListState extends State<SkeletonJobList> with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(duration: const Duration(milliseconds: 900), vsync: this)
     ..repeat(reverse: true);
-  late final _pulse = Tween(begin: 0.5, end: 1.0).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  late final _pulse = Tween(
+    begin: 0.5,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
   @override
   void dispose() {
@@ -56,7 +59,11 @@ class _SkeletonJobCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(width: 48, height: 48, decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16))),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(

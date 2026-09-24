@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/theme/app_colors.dart';
 import '../../routing/route_paths.dart';
 import '../../widgets/buttons/app_primary_button.dart';
@@ -24,45 +23,38 @@ class KycPlaceholderScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Verify your identity'), automaticallyImplyLeading: false),
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      width: 88,
-                      height: 88,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Spacer(flex: 2),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      decoration: const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
                       child: const Icon(Icons.verified_user_outlined, size: 44, color: AppColors.accent),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'Identity verification',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      "We'll ask you to verify your identity (KYC) soon to build trust on Inaivu. "
-                      "This isn't required yet - you can continue and complete it later.",
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    AppPrimaryButton(
-                      label: 'Next',
-                      onPressed: () => context.go(redirectPath ?? RoutePaths.dashboard),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 22),
+                  Text('Identity verification', style: Theme.of(context).textTheme.headlineLarge),
+                  const SizedBox(height: 10),
+                  Text(
+                    "We'll ask you to verify your identity (KYC) soon to build trust on Inaivu. "
+                    "This isn't required yet - you can continue and complete it later.",
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary, height: 1.45),
+                  ),
+                  const Spacer(flex: 3),
+                  AppPrimaryButton(label: 'Next', onPressed: () => context.go(redirectPath ?? RoutePaths.dashboard)),
+                ],
               ),
             ),
           ),

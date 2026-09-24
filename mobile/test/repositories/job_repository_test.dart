@@ -22,7 +22,15 @@ void main() {
   });
 
   test('listJobs maps a raw JSON list to a List<Job>', () async {
-    when(() => apiService.listJobs(status: any(named: 'status'), categoryId: any(named: 'categoryId'), location: any(named: 'location'), limit: any(named: 'limit'), offset: any(named: 'offset'))).thenAnswer(
+    when(
+      () => apiService.listJobs(
+        status: any(named: 'status'),
+        categoryId: any(named: 'categoryId'),
+        location: any(named: 'location'),
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer(
       (_) async => [
         {
           'job_id': 'j1',

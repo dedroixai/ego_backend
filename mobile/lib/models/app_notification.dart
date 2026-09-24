@@ -55,14 +55,5 @@ class AppNotification extends Equatable {
   final String? entityId;
 
   @override
-  List<Object?> get props => [
-    notificationId,
-    userId,
-    type,
-    message,
-    isRead,
-    createdAt,
-    entityType,
-    entityId,
-  ];
+  List<Object?> get props => [notificationId, userId, type, message, isRead, createdAt, entityType, entityId];
 }

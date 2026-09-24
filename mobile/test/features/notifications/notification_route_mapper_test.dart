@@ -17,12 +17,20 @@ void main() {
   });
 
   test('APPLICATION_ACCEPTED routes to My Applications', () {
-    final path = notificationRoutePath(type: NotificationType.applicationAccepted, entityType: 'job_match', entityId: 'match-1');
+    final path = notificationRoutePath(
+      type: NotificationType.applicationAccepted,
+      entityType: 'job_match',
+      entityId: 'match-1',
+    );
     expect(path, RoutePaths.applications);
   });
 
   test('APPLICATION_REJECTED routes to My Applications', () {
-    final path = notificationRoutePath(type: NotificationType.applicationRejected, entityType: 'job_match', entityId: 'match-1');
+    final path = notificationRoutePath(
+      type: NotificationType.applicationRejected,
+      entityType: 'job_match',
+      entityId: 'match-1',
+    );
     expect(path, RoutePaths.applications);
   });
 

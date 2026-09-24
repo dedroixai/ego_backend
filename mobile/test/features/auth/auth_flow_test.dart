@@ -103,9 +103,9 @@ void main() {
   });
 
   test('an incorrect code leaves the session unauthenticated with a mapped error', () async {
-    when(() => firebaseAuth.signInWithCredential(any())).thenThrow(
-      FirebaseAuthException(code: 'invalid-verification-code'),
-    );
+    when(
+      () => firebaseAuth.signInWithCredential(any()),
+    ).thenThrow(FirebaseAuthException(code: 'invalid-verification-code'));
 
     container.listen(authStateProvider, (previous, next) {});
     await pumpEventQueue();

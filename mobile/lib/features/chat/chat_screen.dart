@@ -29,6 +29,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 
   final String otherUserId;
   final String? jobId;
+
   /// Display-only, passed by whichever screen navigated here (Message
   /// itself carries no name) - falls back to a generic title if the
   /// caller didn't have one on hand.
@@ -114,10 +115,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
                 data: (messages) {
                   if (messages.isEmpty) {
-                    return const EmptyState(
-                      icon: Icons.chat_bubble_outline,
-                      message: 'No messages yet. Say hello!',
-                    );
+                    return const EmptyState(icon: Icons.chat_bubble_outline, message: 'No messages yet. Say hello!');
                   }
                   return ListView.builder(
                     controller: _scrollController,
@@ -191,10 +189,7 @@ class _MessageBubble extends StatelessWidget {
             bottomRight: Radius.circular(isMine ? 4 : 16),
           ),
         ),
-        child: Text(
-          message.content,
-          style: TextStyle(color: isMine ? Colors.white : AppColors.textPrimary),
-        ),
+        child: Text(message.content, style: TextStyle(color: isMine ? Colors.white : AppColors.textPrimary)),
       ),
     );
   }

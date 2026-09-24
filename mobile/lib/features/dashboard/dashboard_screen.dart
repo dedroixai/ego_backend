@@ -2,209 +2,233 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../routing/route_paths.dart';
-import '../business/business_capabilities_section.dart';
-import '../business/nearby_workers_section.dart';
-import '../business/worker_search_bar.dart';
-import '../jobs/category_chips_row.dart';
+import '../../widgets/inaivu/inaivu_bottom_nav.dart';
+import '../../widgets/inaivu/inaivu_kit.dart';
+import '../applications/my_applications_controller.dart';
+import '../business/business_profile_status_controller.dart';
+import '../business/my_jobs_controller.dart';
+import '../business/nearby_workers_provider.dart';
 import '../jobs/job_list_controller.dart';
-import '../jobs/job_list_view.dart';
-import '../jobs/job_search_bar.dart';
-import '../jobs/nearby_jobs_section.dart';
-import '../worker/worker_capabilities_section.dart';
-import 'ad_space_banner.dart';
+import '../jobs/nearby_jobs_provider.dart';
+import '../notifications/notifications_controller.dart';
+import '../worker/worker_profile_status_controller.dart';
 import 'app_mode.dart';
 import 'app_mode_controller.dart';
-import 'auth_indicator.dart';
-import 'dashboard_bottom_nav.dart';
+import 'business_home.dart';
 import 'dashboard_location_title.dart';
 import 'mode_switch.dart';
+import 'worker_home.dart';
 
-/// The app's entry landing screen (Task 16) - `/dashboard` is
-/// [RoutePaths.dashboard] and the router's `initialLocation`
-/// (`lib/routing/app_router.dart`), reachable with NO sign-in required.
-/// "The application must NOT open on the login screen" - this screen (not
-/// `SignInScreen`) is what a fresh launch shows, for both an
-/// unauthenticated AND an authenticated user; only specific protected
-/// actions trigger the router's sign-in redirect (Step 7/11).
+/// `/dashboard` - the home screen, reachable with NO sign-in required.
+/// Four variants from the redesign, picked by sign-in state x [AppMode]:
 ///
-/// Layout:
-///   Top:  location title bar, notifications/profile actions
-///   Body: a small "sign in" notice (only if signed out) -> the search
-///         bar (the most important action, so it's given top billing,
-///         not buried inside a colored panel) -> the Worker/Business
-///         segmented switch -> a short orange promo card -> mode-
-///         dependent content
-///   Bottom: mode-dependent navigation (`DashboardBottomNav`)
+///   guest    + worker   -> 03 "Find the right work near you"
+///   guest    + business -> 04 "Hire verified workers today"
+///   signedIn + worker   -> 10 greeting, shift card, job tabs
+///   signedIn + business -> 15 greeting, stats, post-a-job, your jobs
+///
+/// The Find work / Hire workers switch sits under the header on every
+/// variant; the floating nav follows the mode.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
+
+  Future<void> _refresh(WidgetRef ref, AppMode mode, bool isSignedIn) async {
+    if (mode.isWorker) {
+      ref.invalidate(nearbyJobsProvider);
+      await Future.wait([
+        ref.read(jobListProvider.notifier).refresh(),
+        if (isSignedIn) ref.read(myApplicationsProvider.notifier).refresh(),
+      ]);
+    } else {
+      ref.invalidate(nearbyWorkersProvider);
+      if (isSignedIn) await ref.read(myJobsProvider.notifier).refresh();
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(appModeProvider);
-    final authState = ref.watch(authStateProvider);
-    final isSignedIn = authState.isAuthenticated;
+    final isSignedIn = ref.watch(authStateProvider).isAuthenticated;
 
     return Scaffold(
-      // The bottom nav is a floating capsule with transparent margins
-      // around it (see DashboardBottomNav), not an edge-to-edge bar - the
-      // body needs to extend behind it so page content, not a flat
-      // Scaffold background, shows through those margins.
       extendBody: true,
-      appBar: AppBar(
-        toolbarHeight: 64,
-        title: const DashboardLocationTitle(),
-        actions: [
-          // Notifications require sign-in (Task 21) - hidden rather than
-          // shown-then-redirected, matching this app's established
-          // "only real/reachable destinations" navigation principle.
-          if (isSignedIn)
-            IconButton(
-              icon: const Icon(Icons.notifications_outlined),
-              tooltip: 'Notifications',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => context.push(RoutePaths.notifications),
-            ),
-          const Padding(padding: EdgeInsets.only(right: AppSpacing.xs), child: AuthIndicator()),
-        ],
-      ),
       body: SafeArea(
+        bottom: false,
         child: RefreshIndicator(
-          onRefresh: () => ref.read(jobListProvider.notifier).refresh(),
+          onRefresh: () => _refresh(ref, mode, isSignedIn),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            // Extra bottom padding clears the floating nav capsule
-            // (~86px tall including its own margin) so the last card in
-            // the list never sits underneath it. Horizontal padding is a
-            // deliberately smaller 20 (not AppSpacing.lg's 24) - a live
-            // design pass specified 20 as this screen's edge margin.
-            padding: const EdgeInsets.fromLTRB(20, AppSpacing.lg, 20, AppSpacing.lg + 86),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // A small, auto-width notice directly under the title bar
-                // - not the old full-width "Sign in to..." card, which
-                // took up real estate mode-dependent content used to have
-                // to compete with further down the page.
-                if (!isSignedIn) ...[
-                  Align(alignment: Alignment.centerLeft, child: _SignInNotice(mode: mode)),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-                // The search bar is one of the most important actions on
-                // this screen, so it gets top billing in the plain white
-                // canvas - not buried inside a colored panel below a
-                // mode switch, which a live design pass flagged as
-                // undercutting its prominence.
-                mode == AppMode.worker ? const JobSearchBar() : const WorkerSearchBar(),
-                const SizedBox(height: AppSpacing.md),
-                const ModeSwitch(),
-                const SizedBox(height: AppSpacing.lg),
-                // A short orange card (not a large color-blocked
-                // background) - orange is for emphasis on this one promo
-                // slot, not real estate. Padding here is intentionally
-                // tight (14, not AppSpacing.lg) since `AdSpaceBanner`
-                // already carries its own generous internal padding.
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.orange,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(color: AppColors.primary.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4)),
-                    ],
-                  ),
-                  child: AdSpaceBanner(mode: mode),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!isSignedIn)
+                      const _GuestHeader()
+                    else if (mode.isWorker)
+                      const _WorkerHeader()
+                    else
+                      const _BusinessHeader(),
+                    const SizedBox(height: 16),
+                    const ModeSwitch(),
+                    const SizedBox(height: 22),
+                    switch ((isSignedIn, mode)) {
+                      (false, AppMode.worker) => const GuestWorkerHome(),
+                      (false, AppMode.business) => const GuestBusinessHome(),
+                      (true, AppMode.worker) => const SignedInWorkerHome(),
+                      (true, AppMode.business) => const SignedInBusinessHome(),
+                    },
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                switch (mode) {
-                  AppMode.worker => const _WorkerContent(),
-                  AppMode.business => const _BusinessContent(),
-                },
-              ],
+              ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: const DashboardBottomNav(),
+      bottomNavigationBar: const InaivuBottomNav(current: NavTab.home),
     );
   }
 }
 
-/// The compact "you're not signed in" notice - a small pill, not a full-
-/// width card, so it reads as a notice rather than a blocking wall.
-class _SignInNotice extends StatelessWidget {
-  const _SignInNotice({required this.mode});
-
-  final AppMode mode;
+class _GuestHeader extends StatelessWidget {
+  const _GuestHeader();
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: () => context.go(RoutePaths.signIn),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.info_outline, size: 16, color: AppColors.accent),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  mode == AppMode.worker ? 'Sign in to apply for jobs' : 'Sign in to post jobs',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                  overflow: TextOverflow.ellipsis,
-                ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        const Flexible(child: DashboardLocationTitle()),
+        const SizedBox(width: 12),
+        Material(
+          color: AppColors.primary,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => context.go(RoutePaths.signIn),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Text(
+                'Sign in',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14.5),
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, size: 16),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NotificationBell extends ConsumerWidget {
+  const _NotificationBell();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(notificationsProvider).value?.any((n) => !n.isRead) ?? false;
+    return CircleIconButton(
+      icon: Icons.notifications_none_rounded,
+      tooltip: 'Notifications',
+      showDot: unread,
+      onTap: () => context.push(RoutePaths.notifications),
+    );
+  }
+}
+
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.avatar, required this.overline, required this.title});
+
+  final Widget avatar;
+  final String overline;
+  final Widget title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        avatar,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                overline,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 2),
+              title,
             ],
           ),
         ),
+        const SizedBox(width: 12),
+        const _NotificationBell(),
+      ],
+    );
+  }
+}
+
+class _WorkerHeader extends ConsumerWidget {
+  const _WorkerHeader();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(workerProfileStatusProvider).value;
+    final worker = status is WorkerProfileFound ? status.worker : null;
+    final firstName = worker?.name.trim().split(RegExp(r'\s+')).first;
+
+    return _Greeting(
+      avatar: GestureDetector(
+        onTap: () => context.go(RoutePaths.workerProfile),
+        child: InitialsAvatar(name: worker?.name ?? 'You', imageUrl: worker?.profileImageUrl, size: 48),
       ),
+      overline: firstName == null ? 'Hi there 👋' : 'Hi $firstName 👋',
+      title: const DashboardLocationTitle(pill: false),
     );
   }
 }
 
-class _WorkerContent extends ConsumerWidget {
-  const _WorkerContent();
+class _BusinessHeader extends ConsumerWidget {
+  const _BusinessHeader();
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isSignedIn = ref.watch(authStateProvider).isAuthenticated;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (isSignedIn) ...[const WorkerCapabilitiesSection(), const SizedBox(height: AppSpacing.lg)],
-        const CategoryChipsRow(),
-        const SizedBox(height: AppSpacing.lg),
-        const NearbyJobsSection(),
-        Text('Available jobs', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.md),
-        const JobListView(limit: 5),
-      ],
-    );
+  static String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
   }
-}
-
-class _BusinessContent extends ConsumerWidget {
-  const _BusinessContent();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isSignedIn = ref.watch(authStateProvider).isAuthenticated;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (isSignedIn) ...[const BusinessCapabilitiesSection(), const SizedBox(height: AppSpacing.lg)],
-        const NearbyWorkersSection(),
-      ],
+    final status = ref.watch(businessProfileStatusProvider).value;
+    final business = status is BusinessProfileFound ? status.business : null;
+    final name = business?.businessName ?? 'Your business';
+
+    return _Greeting(
+      avatar: GestureDetector(
+        onTap: () => context.go(RoutePaths.businessProfile),
+        child: InitialsAvatar(
+          name: name,
+          imageUrl: business?.profileImageUrl,
+          size: 48,
+          square: true,
+          color: AppColors.accent,
+        ),
+      ),
+      overline: _greeting(),
+      title: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+      ),
     );
   }
 }

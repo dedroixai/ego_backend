@@ -8,7 +8,7 @@ import '../../test_support/test_app.dart';
 
 /// Task 19 Step 16, Applicant list cases (1-6). Every test reaches
 /// `/business/jobs/:jobId/applications` the real way: sign in -> Business
-/// mode -> "My jobs" -> tap the job -> "View applicants".
+/// mode -> the Applicants tab (My jobs) -> tap the job -> "View applicants".
 Future<void> openApplicants(
   WidgetTester tester, {
   required MockBusinessApiService businessApiService,
@@ -25,10 +25,9 @@ Future<void> openApplicants(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Business'));
+  await tester.tap(find.text('Hire workers'));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('My jobs'));
-  await tester.tap(find.text('My jobs'));
+  await tester.tap(find.byTooltip('Applicants'));
   await tester.pumpAndSettle();
   await tester.tap(find.text(jobTitle));
   await tester.pumpAndSettle();
@@ -38,7 +37,12 @@ Future<void> openApplicants(
 
 MockJobApiService jobApiServiceListing(Map<String, dynamic> job) {
   final service = fakeEmptyJobApiService();
-  when(() => service.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset'))).thenAnswer((_) async => [job]);
+  when(
+    () => service.listMyJobs(
+      limit: any(named: 'limit'),
+      offset: any(named: 'offset'),
+    ),
+  ).thenAnswer((_) async => [job]);
   when(() => service.getJob(job['job_id'] as String)).thenAnswer((_) async => job);
   return service;
 }
@@ -51,7 +55,11 @@ void main() {
     final jobApiService = jobApiServiceListing(job);
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => [fakeApplicantJson(matchId: 'match-1', jobId: 'job-1')]);
 
     await openApplicants(
@@ -63,7 +71,9 @@ void main() {
     );
 
     expect(find.text('Jane Doe'), findsOneWidget);
-    expect(find.text('pending'), findsOneWidget);
+    // A pending applicant gets Hire / Reject right on the card.
+    expect(find.text('Hire'), findsOneWidget);
+    expect(find.byTooltip('Reject'), findsOneWidget);
   });
 
   testWidgets('2. Applicants loading state', (tester) async {
@@ -74,7 +84,11 @@ void main() {
     final applicationApiService = MockApplicationApiService();
     final completer = Completer<List<dynamic>>();
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) => completer.future);
 
     await tester.pumpWidget(
@@ -86,10 +100,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Business'));
+    await tester.tap(find.text('Hire workers'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('My jobs'));
-    await tester.tap(find.text('My jobs'));
+    await tester.tap(find.byTooltip('Applicants'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix leaking pipe'));
     await tester.pumpAndSettle();
@@ -110,7 +123,11 @@ void main() {
     final jobApiService = jobApiServiceListing(job);
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => []);
 
     await openApplicants(
@@ -131,7 +148,11 @@ void main() {
     final jobApiService = jobApiServiceListing(job);
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenThrow(const NetworkException());
 
     await openApplicants(
@@ -153,7 +174,11 @@ void main() {
     final jobApiService = jobApiServiceListing(job);
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenThrow(const ForbiddenException());
 
     await openApplicants(
@@ -174,7 +199,11 @@ void main() {
     final jobApiService = jobApiServiceListing(job);
     final applicationApiService = MockApplicationApiService();
     when(
-      () => applicationApiService.listApplicationsForJob('job-1', limit: any(named: 'limit'), offset: any(named: 'offset')),
+      () => applicationApiService.listApplicationsForJob(
+        'job-1',
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer(
       (_) async => [
         fakeApplicantJson(
@@ -195,9 +224,9 @@ void main() {
     );
 
     expect(find.text('Raj Kumar'), findsOneWidget);
-    expect(find.text('plumbing, electrical'), findsOneWidget);
-    expect(find.text('4.80'), findsOneWidget);
-    expect(find.text('accepted'), findsOneWidget);
+    expect(find.text('★ 4.8 · plumbing · weekdays'), findsOneWidget);
+    expect(find.text('Hired'), findsNWidgets(2)); // the filter chip + this card's status pill
+    expect(find.text('Hire'), findsNothing);
     expect(find.textContaining('match-1'), findsNothing);
     expect(find.textContaining('worker-1'), findsNothing);
   });
