@@ -103,4 +103,29 @@ void main() {
       expect(application.matchScore, isNull);
     });
   });
+
+  group('Job default image', () {
+    Map<String, dynamic> json({String? imageUrl, String? defaultImageUrl}) => {
+      'job_id': 'job-1',
+      'hiring_party_id': 'business-1',
+      'category_id': 'category-1',
+      'title': 'Site Electrician',
+      'budget': '900.00',
+      'status': 'open',
+      'location': 'Andheri East',
+      'created_at': '2026-09-24T10:00:00Z',
+      'image_url': ?imageUrl,
+      'default_image_url': ?defaultImageUrl,
+    };
+
+    test('parses the backend-generated default_image_url without touching image_url', () {
+      final job = Job.fromJson(json(defaultImageUrl: '/static/job-images/electrician.jpg'));
+      expect(job.imageUrl, isNull);
+      expect(job.defaultImageUrl, '/static/job-images/electrician.jpg');
+    });
+
+    test('an older backend without the field still parses', () {
+      expect(Job.fromJson(json()).defaultImageUrl, isNull);
+    });
+  });
 }

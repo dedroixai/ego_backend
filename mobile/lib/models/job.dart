@@ -38,6 +38,7 @@ class Job extends Equatable {
     this.description,
     this.duration,
     this.imageUrl,
+    this.defaultImageUrl,
   });
 
   factory Job.fromJson(Map<String, dynamic> json) {
@@ -53,6 +54,7 @@ class Job extends Equatable {
       description: json['description'] as String?,
       duration: json['duration'] as String?,
       imageUrl: json['image_url'] as String?,
+      defaultImageUrl: json['default_image_url'] as String?,
     );
   }
 
@@ -67,6 +69,11 @@ class Job extends Equatable {
   final String? description;
   final String? duration;
   final String? imageUrl;
+
+  /// Server-generated placeholder shown when [imageUrl] is null (a path
+  /// relative to the API base URL - see `jobDisplayImageUrl`). Read-only;
+  /// never sent back on create/update.
+  final String? defaultImageUrl;
 
   bool get isOpen => status == JobStatus.open;
 
@@ -99,5 +106,6 @@ class Job extends Equatable {
     description,
     duration,
     imageUrl,
+    defaultImageUrl,
   ];
 }

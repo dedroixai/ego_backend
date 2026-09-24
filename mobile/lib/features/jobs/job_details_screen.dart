@@ -81,7 +81,7 @@ class _JobDetailsContent extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _Hero(imageUrl: job.imageUrl, icon: iconForTrade(categoryName ?? job.title)),
+                _Hero(imageUrl: jobDisplayImageUrl(ref, job), icon: iconForTrade(categoryName ?? job.title)),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
                   child: Column(

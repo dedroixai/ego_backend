@@ -54,37 +54,53 @@ class InaivuBottomNav extends ConsumerWidget {
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Container(
-          height: 66,
-          padding: const EdgeInsets.symmetric(horizontal: 7),
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(40),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 24, offset: const Offset(0, 10)),
-            ],
-          ),
-          child: Row(
-            children: [
-              for (final item in items)
-                Expanded(
-                  flex: item.tab == current ? 7 : 3,
-                  child: _NavButton(
-                    item: item,
-                    selected: item.tab == current,
-                    onTap: () {
-                      if (item.tab == current) return;
-                      if (item.push) {
-                        context.push(item.path);
-                      } else {
-                        context.go(item.path);
-                      }
-                    },
-                  ),
+      child: Center(
+        heightFactor: 1,
+        // A compact capsule (as designed) - it never stretches across a
+        // tablet/desktop window, so the icons stay close together.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              height: 66,
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(40),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 24, offset: const Offset(0, 10)),
+                ],
+              ),
+              // Narrow phones (~320px) get slightly tighter pills so the
+              // longest label ("Applicants") still fits on one line.
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final item in items)
+                      Flexible(
+                        // Only the selected pill has a label; letting it shrink
+                        // (with an ellipsis) means it can never overflow.
+                        flex: item.tab == current ? 1 : 0,
+                        child: _NavButton(
+                          item: item,
+                          compact: constraints.maxWidth < 300,
+                          selected: item.tab == current,
+                          onTap: () {
+                            if (item.tab == current) return;
+                            if (item.push) {
+                              context.push(item.path);
+                            } else {
+                              context.go(item.path);
+                            }
+                          },
+                        ),
+                      ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -93,10 +109,11 @@ class InaivuBottomNav extends ConsumerWidget {
 }
 
 class _NavButton extends StatelessWidget {
-  const _NavButton({required this.item, required this.selected, required this.onTap});
+  const _NavButton({required this.item, required this.selected, required this.onTap, this.compact = false});
 
   final _NavItem item;
   final bool selected;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
@@ -113,10 +130,11 @@ class _NavButton extends StatelessWidget {
           onTap: onTap,
           child: Center(
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
               height: 52,
-              padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 0),
+              constraints: BoxConstraints(minWidth: compact ? 44 : 52),
+              padding: EdgeInsets.symmetric(horizontal: selected ? (compact ? 12 : 16) : 0),
               decoration: BoxDecoration(
                 color: selected ? AppColors.accent : Colors.transparent,
                 borderRadius: BorderRadius.circular(30),
@@ -126,14 +144,18 @@ class _NavButton extends StatelessWidget {
                 children: [
                   Icon(item.icon, size: 22, color: selected ? Colors.white : Colors.white.withValues(alpha: 0.78)),
                   if (selected) ...[
-                    const SizedBox(width: 7),
+                    SizedBox(width: compact ? 5 : 7),
                     Flexible(
                       child: Text(
                         item.label,
                         maxLines: 1,
-                        overflow: TextOverflow.clip,
                         softWrap: false,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14.5),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: compact ? 13 : 14.5,
+                        ),
                       ),
                     ),
                   ],

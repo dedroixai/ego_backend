@@ -445,53 +445,76 @@ class SegmentedPills extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final count = labels.length;
     return Container(
       height: height + 8,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: AppColors.chip, borderRadius: BorderRadius.circular(999)),
-      child: Row(
+      child: Stack(
         children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: i == selectedIndex,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOut,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i == selectedIndex ? AppColors.primary : Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (icons != null) ...[
-                          Icon(icons![i], size: 17, color: i == selectedIndex ? Colors.white : AppColors.textSecondary),
-                          const SizedBox(width: 7),
-                        ],
-                        Flexible(
-                          child: Text(
-                            labels[i],
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: fontSize,
-                              fontWeight: FontWeight.w700,
-                              color: i == selectedIndex ? Colors.white : AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+          // The ink "thumb" slides between segments rather than each
+          // segment just changing color.
+          if (selectedIndex >= 0 && selectedIndex < count)
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(count == 1 ? 0 : -1 + 2 * selectedIndex / (count - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / count,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3)),
+                    ],
                   ),
                 ),
               ),
             ),
+          Row(
+            children: [
+              for (var i = 0; i < count; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == selectedIndex,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(i),
+                      child: Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (icons != null) ...[
+                              TweenAnimationBuilder<Color?>(
+                                duration: const Duration(milliseconds: 260),
+                                tween: ColorTween(end: i == selectedIndex ? Colors.white : AppColors.textSecondary),
+                                builder: (context, color, _) => Icon(icons![i], size: 17, color: color),
+                              ),
+                              const SizedBox(width: 7),
+                            ],
+                            Flexible(
+                              child: AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 260),
+                                style: TextStyle(
+                                  fontFamily: 'Archivo',
+                                  fontSize: fontSize,
+                                  fontWeight: FontWeight.w700,
+                                  color: i == selectedIndex ? Colors.white : AppColors.textSecondary,
+                                ),
+                                child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/application.dart';
 import '../../models/job.dart';
@@ -99,39 +100,13 @@ class GuestWorkerHome extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final jobs = ref.watch(jobListProvider);
-    final featured = jobs.value?.where((job) => job.isOpen).take(6).toList() ?? const <Job>[];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const AccentHeadline('Find the right\nwork near you'),
         const SizedBox(height: 20),
         const _JobSearchRow(),
-        if (featured.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 250,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              itemCount: featured.length,
-              separatorBuilder: (context, index) => const SizedBox(width: 14),
-              itemBuilder: (context, index) {
-                final job = featured[index];
-                final target = RoutePaths.jobDetailPath(job.jobId);
-                return SizedBox(
-                  width: 252,
-                  child: FeaturedJobCard(
-                    job: job,
-                    onTap: () => context.push(target),
-                    onApply: () => context.go('${RoutePaths.signIn}?redirect=${Uri.encodeComponent(target)}'),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+        const _FeaturedJobs(),
         const SizedBox(height: 20),
         AccentCallout(
           title: 'Sign in to apply in one tap',
@@ -143,6 +118,48 @@ class GuestWorkerHome extends ConsumerWidget {
         const SizedBox(height: 14),
         const JobListView(limit: 5),
       ],
+    );
+  }
+}
+
+/// The horizontal carousel of big dark job cards (screen 03) - shown on
+/// both the guest and the signed-in Find work home. "Apply" opens the job
+/// (where the real apply flow and its checks live); for a guest it goes
+/// through sign-in first, returning to the job afterwards.
+class _FeaturedJobs extends ConsumerWidget {
+  const _FeaturedJobs();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isSignedIn = ref.watch(authStateProvider).isAuthenticated;
+    final featured = ref.watch(jobListProvider).value?.where((job) => job.isOpen).take(6).toList() ?? const <Job>[];
+    if (featured.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: SizedBox(
+        height: 250,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          itemCount: featured.length,
+          separatorBuilder: (context, index) => const SizedBox(width: 14),
+          itemBuilder: (context, index) {
+            final job = featured[index];
+            final target = RoutePaths.jobDetailPath(job.jobId);
+            return SizedBox(
+              width: 252,
+              child: FeaturedJobCard(
+                job: job,
+                onTap: () => context.push(target),
+                onApply: () => isSignedIn
+                    ? context.push(target)
+                    : context.go('${RoutePaths.signIn}?redirect=${Uri.encodeComponent(target)}'),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -177,7 +194,8 @@ class _SignedInWorkerHomeState extends ConsumerState<SignedInWorkerHome> {
         ],
         const _ShiftCard(),
         const _JobSearchRow(),
-        const SizedBox(height: 18),
+        const _FeaturedJobs(),
+        const SizedBox(height: 22),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/providers.dart';
 import '../../features/business/job_categories_provider.dart';
 import '../../models/job.dart';
 import '../../models/job_category.dart';
@@ -15,6 +16,18 @@ String? categoryNameFor(WidgetRef ref, String categoryId) {
       ?.cast<JobCategory?>()
       .firstWhere((category) => category?.categoryId == categoryId, orElse: () => null)
       ?.name;
+}
+
+/// The image to show for a job: its real photo, else the backend's
+/// generated default (`default_image_url`, a path relative to the API
+/// base URL), else `null`.
+String? jobDisplayImageUrl(WidgetRef ref, Job job) {
+  if (job.imageUrl != null) return job.imageUrl;
+  final fallback = job.defaultImageUrl;
+  if (fallback == null) return null;
+  if (fallback.startsWith('http')) return fallback;
+  final base = ref.watch(appConfigProvider).apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+  return '$base$fallback';
 }
 
 /// "Plumbing · Andheri East" - the job's category and area.
@@ -98,6 +111,7 @@ class FeaturedJobCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final categoryName = categoryNameFor(ref, job.categoryId);
+    final imageUrl = jobDisplayImageUrl(ref, job);
     return Material(
       color: const Color(0xFF3F3D3C),
       borderRadius: BorderRadius.circular(28),
@@ -107,9 +121,9 @@ class FeaturedJobCard extends ConsumerWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (job.imageUrl != null)
+            if (imageUrl != null)
               CachedNetworkImage(
-                imageUrl: job.imageUrl!,
+                imageUrl: imageUrl,
                 fit: BoxFit.cover,
                 errorWidget: (context, url, error) => const SizedBox.shrink(),
               )

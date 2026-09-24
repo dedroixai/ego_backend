@@ -68,21 +68,32 @@ class DashboardScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!isSignedIn)
-                      const _GuestHeader()
-                    else if (mode.isWorker)
-                      const _WorkerHeader()
-                    else
-                      const _BusinessHeader(),
+                    _ModeTransition(
+                      mode: mode,
+                      child: KeyedSubtree(
+                        key: ValueKey(('header', isSignedIn, isSignedIn ? mode : null)),
+                        child: !isSignedIn
+                            ? const _GuestHeader()
+                            : mode.isWorker
+                            ? const _WorkerHeader()
+                            : const _BusinessHeader(),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     const ModeSwitch(),
                     const SizedBox(height: 22),
-                    switch ((isSignedIn, mode)) {
-                      (false, AppMode.worker) => const GuestWorkerHome(),
-                      (false, AppMode.business) => const GuestBusinessHome(),
-                      (true, AppMode.worker) => const SignedInWorkerHome(),
-                      (true, AppMode.business) => const SignedInBusinessHome(),
-                    },
+                    _ModeTransition(
+                      mode: mode,
+                      child: KeyedSubtree(
+                        key: ValueKey(('content', isSignedIn, mode)),
+                        child: switch ((isSignedIn, mode)) {
+                          (false, AppMode.worker) => const GuestWorkerHome(),
+                          (false, AppMode.business) => const GuestBusinessHome(),
+                          (true, AppMode.worker) => const SignedInWorkerHome(),
+                          (true, AppMode.business) => const SignedInBusinessHome(),
+                        },
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -91,6 +102,42 @@ class DashboardScreen extends ConsumerWidget {
         ),
       ),
       bottomNavigationBar: const InaivuBottomNav(current: NavTab.home),
+    );
+  }
+}
+
+/// Cross-fades the home content when switching Find work <-> Hire
+/// workers, sliding it in from the side of the tab that was tapped (Hire
+/// workers is on the right, so its content arrives from the right). Only
+/// the outgoing child fades - it's laid out on top of the incoming one
+/// (top-aligned) so the page height never jumps mid-animation.
+class _ModeTransition extends StatelessWidget {
+  const _ModeTransition({required this.mode, required this.child});
+
+  final AppMode mode;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final fromRight = mode.isBusiness;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 380),
+      reverseDuration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+      transitionBuilder: (child, animation) {
+        final incoming = child.key == this.child.key;
+        final offset = Tween<Offset>(
+          begin: Offset((incoming == fromRight) ? 0.08 : -0.08, 0),
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: offset, child: child),
+        );
+      },
+      child: child,
     );
   }
 }
