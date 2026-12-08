@@ -14,10 +14,10 @@ from app.schemas.business import (
     HiringPartySummary,
     HiringPartyUpdate,
 )
+from app.schemas.check_in import CheckInGenerateResponse, CheckInResponse, CheckInVerifyRequest
 from app.schemas.completion_verification import (
     CompletionVerificationInternal,
     CompletionVerificationResponse,
-    CompletionVerificationUpdate,
 )
 from app.schemas.connection import ConnectionResponse
 from app.schemas.device_token import DeviceTokenRegister, DeviceTokenResponse
@@ -28,7 +28,7 @@ from app.schemas.job_match import JobMatchResponse, JobMatchUpdate, JobMatchWith
 from app.schemas.kyc import KYCCreate, KYCResponse
 from app.schemas.message import ConversationSummary, MessageCreate, MessageResponse
 from app.schemas.notification import NotificationResponse, NotificationUpdate
-from app.schemas.payment import PaymentResponse
+from app.schemas.payment import PaymentConfirmRequest, PaymentCreate, PaymentOrderResponse, PaymentResponse
 from app.schemas.rating import RatingCreate, RatingResponse
 from app.schemas.user import UserCreate, UserResponse, UserUpdate
 from app.schemas.withdrawal import WithdrawalCreate, WithdrawalResponse
@@ -71,6 +71,9 @@ __all__ = [
     "ConversationSummary",
     "MessageCreate",
     "MessageResponse",
+    "PaymentCreate",
+    "PaymentConfirmRequest",
+    "PaymentOrderResponse",
     "PaymentResponse",
     "WithdrawalCreate",
     "WithdrawalResponse",
@@ -78,7 +81,9 @@ __all__ = [
     "RatingResponse",
     "KYCCreate",
     "KYCResponse",
-    "CompletionVerificationUpdate",
+    "CheckInVerifyRequest",
+    "CheckInResponse",
+    "CheckInGenerateResponse",
     "CompletionVerificationResponse",
     "CompletionVerificationInternal",
     "ConnectionResponse",

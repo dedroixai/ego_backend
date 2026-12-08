@@ -52,13 +52,13 @@ class FirebaseUserNotFoundError(AuthenticationError):
         super().__init__("Firebase user account no longer exists.")
 
 
-class EgoUserNotFoundError(AuthenticationError):
+class InaivuUserNotFoundError(AuthenticationError):
     def __init__(self) -> None:
-        super().__init__("No EGO account is linked to this identity.")
+        super().__init__("No Inaivu account is linked to this identity.")
 
 
 class UserMappingNotConfiguredError(AppException):
-    """The server cannot map a verified Firebase identity to an EGO User.
+    """The server cannot map a verified Firebase identity to an Inaivu User.
 
     Not the client's fault (not 401/403) - the server itself isn't able to
     complete this operation yet, pending a schema decision. See

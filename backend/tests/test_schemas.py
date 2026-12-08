@@ -284,7 +284,7 @@ def test_rating_create_rejects_ownership_field() -> None:
 def test_completion_verification_response_excludes_qr_code() -> None:
     verification = CompletionVerification(
         verification_id=uuid.uuid4(),
-        job_id=uuid.uuid4(),
+        match_id=uuid.uuid4(),
         method="qr",
         qr_code="super-secret-qr-payload",
         worker_confirmed=True,
@@ -300,7 +300,7 @@ def test_completion_verification_response_excludes_qr_code() -> None:
 def test_completion_verification_internal_includes_qr_code() -> None:
     verification = CompletionVerification(
         verification_id=uuid.uuid4(),
-        job_id=uuid.uuid4(),
+        match_id=uuid.uuid4(),
         method="qr",
         qr_code="super-secret-qr-payload",
         worker_confirmed=True,

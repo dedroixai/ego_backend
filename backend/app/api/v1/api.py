@@ -1,19 +1,18 @@
-"""Aggregator for all v1 API endpoint routers.
-
-Application-specific routers (payments, ...) are registered here as they
-are implemented in later tasks.
-"""
+"""Aggregator for all v1 API endpoint routers."""
 
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     applications,
     businesses,
+    check_ins,
+    completion_verifications,
     device_tokens,
     job_categories,
     jobs,
     messages,
     notifications,
+    payments,
     users,
     workers,
 )
@@ -28,3 +27,6 @@ api_router.include_router(job_categories.router)
 api_router.include_router(device_tokens.router)
 api_router.include_router(notifications.router)
 api_router.include_router(messages.router)
+api_router.include_router(payments.router)
+api_router.include_router(check_ins.router)
+api_router.include_router(completion_verifications.router)

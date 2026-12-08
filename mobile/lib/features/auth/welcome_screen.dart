@@ -101,18 +101,26 @@ class _Hero extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF4B4948), Color(0xFF3A3837), AppColors.primary],
+          colors: [AppColors.inkSoft, AppColors.inkMuted, AppColors.primary],
           stops: [0.0, 0.5, 1.0],
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // Soft brand glyph in place of a stock photo.
+          // The brand mark (the "i" glyph from the Inaivu logo), bleeding
+          // off the top-right corner as a background watermark in place of
+          // a stock photo. The asset is pre-processed (see the logo file
+          // at the repo root) so its near-black backdrop is fully
+          // transparent - only the cream stem and orange dot carry alpha -
+          // letting it sit on this gradient without a visible edge.
           Positioned(
-            right: -40,
-            top: -30,
-            child: Icon(Icons.all_inclusive_rounded, size: 260, color: Colors.white.withValues(alpha: 0.05)),
+            right: -56,
+            top: -36,
+            child: Opacity(
+              opacity: 0.5,
+              child: Image.asset('assets/images/brand_mark.png', height: 340, fit: BoxFit.contain),
+            ),
           ),
           Positioned(
             left: 24,

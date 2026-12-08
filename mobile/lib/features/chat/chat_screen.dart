@@ -10,7 +10,7 @@ import '../../models/message.dart';
 import '../../widgets/feedback/empty_state.dart';
 import '../../widgets/feedback/error_state.dart';
 import '../../widgets/feedback/loading_indicator.dart';
-import '../auth/current_ego_user_controller.dart';
+import '../auth/current_inaivu_user_controller.dart';
 import 'chat_controller.dart';
 
 /// One chat thread - reached from (1) Application Details, once a
@@ -95,7 +95,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final chatState = ref.watch(chatControllerProvider(_key));
-    final myUserId = ref.watch(egoUserProvider).value?.userId;
+    final myUserId = ref.watch(inaivuUserProvider).value?.userId;
 
     ref.listen(chatControllerProvider(_key), (previous, next) {
       if (previous?.value?.length != next.value?.length) _scrollToBottom();

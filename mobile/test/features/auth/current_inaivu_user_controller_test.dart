@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:ego_mobile/core/errors/app_exception.dart';
-import 'package:ego_mobile/core/providers.dart';
-import 'package:ego_mobile/features/auth/current_ego_user_controller.dart';
-import 'package:ego_mobile/services/api/user_api_service.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/core/providers.dart';
+import 'package:inaivu_mobile/features/auth/current_inaivu_user_controller.dart';
+import 'package:inaivu_mobile/services/api/user_api_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +24,7 @@ class _MockUserApiService extends Mock implements UserApiService {}
 /// whether the token was sent.
 ///
 /// Ordering note: see `auth_flow_test.dart`'s doc comment - every test
-/// subscribes to `egoUserProvider` (which transitively subscribes to the
+/// subscribes to `inaivuUserProvider` (which transitively subscribes to the
 /// broadcast `authStateController.stream`) BEFORE pushing any event into
 /// it.
 void main() {
@@ -50,7 +50,7 @@ void main() {
     addTearDown(authStateController.close);
   });
 
-  test('case 13: GET /users/me succeeds -> egoUserProvider resolves with the User', () async {
+  test('case 13: GET /users/me succeeds -> inaivuUserProvider resolves with the User', () async {
     when(() => userApiService.getCurrentUser()).thenAnswer(
       (_) async => {
         'user_id': 'u1',
@@ -63,7 +63,7 @@ void main() {
       },
     );
 
-    container.listen(egoUserProvider, (previous, next) {});
+    container.listen(inaivuUserProvider, (previous, next) {});
     await pumpEventQueue();
 
     final user = _MockUser();
@@ -71,7 +71,7 @@ void main() {
     authStateController.add(user);
     await pumpEventQueue();
 
-    final state = container.read(egoUserProvider);
+    final state = container.read(inaivuUserProvider);
     expect(state.hasError, isFalse);
     expect(state.value?.userId, 'u1');
     verify(() => userApiService.getCurrentUser()).called(1);
@@ -81,7 +81,7 @@ void main() {
       'surfaces as a clean AppException, not a raw error, and never crashes the app', () async {
     when(() => userApiService.getCurrentUser()).thenThrow(const UnauthorizedException('Invalid authentication token.'));
 
-    container.listen(egoUserProvider, (previous, next) {});
+    container.listen(inaivuUserProvider, (previous, next) {});
     await pumpEventQueue();
 
     final user = _MockUser();
@@ -89,7 +89,7 @@ void main() {
     authStateController.add(user);
     await pumpEventQueue();
 
-    final state = container.read(egoUserProvider);
+    final state = container.read(inaivuUserProvider);
     expect(state.hasError, isTrue);
     expect(state.error, isA<UnauthorizedException>());
   });
@@ -98,7 +98,7 @@ void main() {
       'docs/mvp-backend-audit.md section 12) also surfaces cleanly, not as a crash', () async {
     when(() => userApiService.getCurrentUser()).thenThrow(const ServerException());
 
-    container.listen(egoUserProvider, (previous, next) {});
+    container.listen(inaivuUserProvider, (previous, next) {});
     await pumpEventQueue();
 
     final user = _MockUser();
@@ -106,12 +106,12 @@ void main() {
     authStateController.add(user);
     await pumpEventQueue();
 
-    final state = container.read(egoUserProvider);
+    final state = container.read(inaivuUserProvider);
     expect(state.hasError, isTrue);
     expect(state.error, isA<ServerException>());
   });
 
-  test('signing out clears the EGO user back to null, without calling the API', () async {
+  test('signing out clears the Inaivu user back to null, without calling the API', () async {
     when(() => userApiService.getCurrentUser()).thenAnswer(
       (_) async => {
         'user_id': 'u1',
@@ -124,19 +124,19 @@ void main() {
       },
     );
 
-    container.listen(egoUserProvider, (previous, next) {});
+    container.listen(inaivuUserProvider, (previous, next) {});
     await pumpEventQueue();
 
     final user = _MockUser();
     when(() => user.uid).thenReturn('firebase-uid-4');
     authStateController.add(user);
     await pumpEventQueue();
-    expect(container.read(egoUserProvider).value, isNotNull);
+    expect(container.read(inaivuUserProvider).value, isNotNull);
 
     authStateController.add(null);
     await pumpEventQueue();
 
-    expect(container.read(egoUserProvider).value, isNull);
-    expect(container.read(egoUserProvider).hasError, isFalse);
+    expect(container.read(inaivuUserProvider).value, isNull);
+    expect(container.read(inaivuUserProvider).hasError, isFalse);
   });
 }

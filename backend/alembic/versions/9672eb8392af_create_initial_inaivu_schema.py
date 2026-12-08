@@ -1,4 +1,4 @@
-"""create initial ego schema
+"""create initial inaivu schema
 
 Revision ID: 9672eb8392af
 Revises: 

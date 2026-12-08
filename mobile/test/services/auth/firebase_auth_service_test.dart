@@ -1,4 +1,4 @@
-import 'package:ego_mobile/services/auth/firebase_auth_service.dart';
+import 'package:inaivu_mobile/services/auth/firebase_auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';

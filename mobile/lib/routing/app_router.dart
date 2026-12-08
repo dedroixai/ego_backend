@@ -12,6 +12,7 @@ import '../features/auth/welcome_screen.dart';
 import '../features/business/applicants_screen.dart';
 import '../features/business/application_details_screen.dart';
 import '../features/business/business_profile_screen.dart';
+import '../features/business/check_in_pin_screen.dart';
 import '../features/business/create_job_screen.dart';
 import '../features/business/edit_job_screen.dart';
 import '../features/business/job_management_screen.dart';
@@ -21,6 +22,7 @@ import '../features/dashboard/dashboard_screen.dart';
 import '../features/jobs/job_details_screen.dart';
 import '../features/jobs/jobs_screen.dart';
 import '../features/notifications/notifications_screen.dart';
+import '../features/worker/active_hire_screen.dart';
 import '../features/worker/worker_profile_screen.dart';
 import 'go_router_refresh_stream.dart';
 import 'route_paths.dart';
@@ -138,7 +140,15 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.businessApplicationDetail,
         builder: (context, state) => ApplicationDetailsScreen(applicationId: state.pathParameters['applicationId']!),
       ),
+      GoRoute(
+        path: RoutePaths.checkInPin,
+        builder: (context, state) => CheckInPinScreen(applicationId: state.pathParameters['applicationId']!),
+      ),
       GoRoute(path: RoutePaths.applications, builder: (context, state) => const MyApplicationsScreen()),
+      GoRoute(
+        path: RoutePaths.activeHire,
+        builder: (context, state) => ActiveHireScreen(applicationId: state.pathParameters['applicationId']!),
+      ),
       GoRoute(
         path: RoutePaths.applicationSent,
         builder: (context, state) => ApplicationSentScreen(jobId: state.pathParameters['jobId']!),

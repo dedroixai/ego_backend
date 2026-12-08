@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors/app_exception.dart';
+import '../../core/theme/app_colors.dart';
+import '../../models/application.dart';
+import '../../models/job.dart';
 import '../../routing/route_paths.dart';
 import '../../widgets/cards/business_job_card.dart';
 import '../../widgets/feedback/empty_state.dart';
@@ -10,16 +13,34 @@ import '../../widgets/feedback/error_state.dart';
 import '../../widgets/feedback/loading_indicator.dart';
 import '../../widgets/inaivu/inaivu_bottom_nav.dart';
 import '../../widgets/inaivu/inaivu_kit.dart';
+import 'applicants_controller.dart';
 import 'my_jobs_controller.dart';
 
-/// `/business/jobs` - every job this business has posted, each with its
-/// applicant count; the business nav's "Applicants" tab.
+/// `/business/jobs` - the business nav's "Applicants" tab, and now the
+/// ONE place a business's own jobs (and every count about them - active
+/// jobs, new applicants, and each job's own applicant count) are shown.
+/// The Home screen (`business_home.dart`) intentionally shows none of
+/// this - it looks the same signed in as signed out.
 class MyJobsScreen extends ConsumerWidget {
   const MyJobsScreen({super.key});
+
+  /// Pending applications across the business's open/draft jobs (first
+  /// ten), from the real per-job applications endpoint.
+  int _pendingApplicants(WidgetRef ref, List<Job> jobs) {
+    var total = 0;
+    for (final job in jobs.where((job) => job.status != JobStatus.closed).take(10)) {
+      final applicants = ref.watch(applicantsProvider(job.jobId)).value ?? const [];
+      total += applicants.where((a) => a.application.status == ApplicationStatus.pending).length;
+    }
+    return total;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final jobsState = ref.watch(myJobsProvider);
+    final jobList = jobsState.value ?? const <Job>[];
+    final activeJobs = jobList.where((job) => job.isOpen).length;
+    final newApplicants = _pendingApplicants(ref, jobList);
 
     return Scaffold(
       extendBody: true,
@@ -37,12 +58,31 @@ class MyJobsScreen extends ConsumerWidget {
                   CircleIconButton(
                     icon: Icons.add_rounded,
                     tooltip: 'Create job',
-                    background: const Color(0xFF201E1D),
+                    background: AppColors.primary,
                     foreground: Colors.white,
                     onTap: () => context.push(RoutePaths.businessJobCreate),
                   ),
                 ],
               ),
+              // Only once there's at least one job - "0 active / 0 new"
+              // above an already-explicit empty state below is noise.
+              if (jobList.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(child: _StatTile(value: '$activeJobs', label: 'Active jobs')),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _StatTile(
+                        value: '$newApplicants',
+                        label: 'New applicants',
+                        dark: true,
+                        dot: newApplicants > 0,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 20),
               ...jobsState.when(
                 loading: () => [
@@ -85,6 +125,54 @@ class MyJobsScreen extends ConsumerWidget {
         ),
       ),
       bottomNavigationBar: const InaivuBottomNav(current: NavTab.applicants),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.value, required this.label, this.dark = false, this.dot = false});
+
+  final String value;
+  final String label;
+  final bool dark;
+  final bool dot;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = dark ? Colors.white : AppColors.textPrimary;
+    return SurfaceCard(
+      color: dark ? AppColors.primary : AppColors.surface,
+      borderColor: dark ? null : AppColors.border,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(18, 18, 14, 18),
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(value, style: TextStyle(color: foreground, fontSize: 32, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  color: dark ? Colors.white.withValues(alpha: 0.8) : AppColors.textSecondary,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+          if (dot)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

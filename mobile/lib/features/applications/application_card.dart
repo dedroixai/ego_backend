@@ -16,9 +16,23 @@ StatusPill applicationStatusPill(String status) {
     ApplicationStatus.pending => const StatusPill(label: 'Pending'),
     ApplicationStatus.rejected => const StatusPill(label: 'Not selected', tone: PillTone.soft),
     ApplicationStatus.withdrawn => const StatusPill(label: 'Withdrawn'),
+    ApplicationStatus.paymentHeld => const StatusPill(label: 'Payment secured', tone: PillTone.accent),
+    ApplicationStatus.inProgress => const StatusPill(label: 'In progress', tone: PillTone.accent),
+    ApplicationStatus.completed => const StatusPill(label: 'Completed', tone: PillTone.soft),
     _ => StatusPill(label: status),
   };
 }
+
+/// Whether this application still counts as an active "hire" for UI
+/// purposes (hidden Chat affordance, the worker's shift card, etc.) -
+/// `accepted` through the whole post-hire lifecycle, not just the moment
+/// it was first accepted.
+bool isActiveHire(String status) => const {
+  ApplicationStatus.accepted,
+  ApplicationStatus.paymentHeld,
+  ApplicationStatus.inProgress,
+  ApplicationStatus.completed,
+}.contains(status);
 
 /// One application in "My applications" (screen 13) - the job's letter
 /// tile, title and pay, a status pill, and a footer action ("Chat →" once
@@ -34,7 +48,7 @@ class ApplicationCard extends ConsumerWidget {
     final jobState = ref.watch(jobDetailsProvider(application.jobId));
     final job = jobState.value;
     final categoryName = job == null ? null : categoryNameFor(ref, job.categoryId);
-    final hired = application.status == ApplicationStatus.accepted;
+    final hired = isActiveHire(application.status);
 
     return SurfaceCard(
       onTap: () => context.push(RoutePaths.jobDetailPath(application.jobId)),
@@ -44,7 +58,7 @@ class ApplicationCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              LetterTile(text: job?.title ?? '?'),
+              TradeTile(label: categoryName ?? job?.title ?? '?'),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

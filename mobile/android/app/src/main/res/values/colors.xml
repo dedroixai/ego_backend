@@ -5,5 +5,5 @@
      right after, so there's no white flash in between. -->
 <resources>
     <color name="launch_background">#FFFFFFFF</color>
-	<color name="ic_launcher_background">#0D0D10</color>
+	<color name="ic_launcher_background">#18191E</color>
 </resources>

@@ -8,14 +8,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 
 /// Device-token registration (Task 21 Steps 4-6) - the ONE place this
-/// happens, mirroring `CurrentEgoUserController`'s established
+/// happens, mirroring `CurrentInaivuUserController`'s established
 /// `ref.listen(authStateProvider, ...)` shape exactly (Task 15):
 ///
 ///     Firebase Auth State -> authenticated -> NotificationService
 ///     (permission, token) -> DeviceTokenRepository.registerToken()
 ///     -> POST /api/v1/device-tokens -> FastAPI -> Supabase
 ///
-/// Watched once from `main.dart`'s app root (`EgoApp`), so it activates
+/// Watched once from `main.dart`'s app root (`InaivuApp`), so it activates
 /// as soon as the app starts and reacts for the rest of the session -
 /// no screen triggers registration itself.
 ///
@@ -46,7 +46,7 @@ class NotificationRegistrationController extends AsyncNotifier<void> {
 
     // `ref.listen` above only fires on FUTURE transitions, never for the
     // value `authStateProvider` already holds the first time this
-    // controller builds - the same pitfall `CurrentEgoUserController`
+    // controller builds - the same pitfall `CurrentInaivuUserController`
     // (Task 15) avoids by also checking the current state directly. Most
     // app launches happen while already signed in from a previous
     // session, so without this, registration would never run at all for

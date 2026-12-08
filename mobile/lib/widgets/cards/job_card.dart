@@ -52,7 +52,7 @@ class JobCard extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
       child: Row(
         children: [
-          LetterTile(text: job.title),
+          TradeTile(label: categoryName ?? job.title),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -113,7 +113,7 @@ class FeaturedJobCard extends ConsumerWidget {
     final categoryName = categoryNameFor(ref, job.categoryId);
     final imageUrl = jobDisplayImageUrl(ref, job);
     return Material(
-      color: const Color(0xFF3F3D3C),
+      color: AppColors.inkSoft,
       borderRadius: BorderRadius.circular(28),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -143,7 +143,7 @@ class FeaturedJobCard extends ConsumerWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00201E1D), Color(0xCC201E1D), AppColors.primary],
+                  colors: [Color(0x0018191E), Color(0xCC18191E), AppColors.primary],
                   stops: [0.25, 0.65, 1.0],
                 ),
               ),

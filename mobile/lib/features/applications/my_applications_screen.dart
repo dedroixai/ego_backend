@@ -37,10 +37,8 @@ class _MyApplicationsScreenState extends ConsumerState<MyApplicationsScreen> {
     final applicationsState = ref.watch(myApplicationsProvider);
     final all = applicationsState.value ?? const <Application>[];
     final active = all.where((a) => a.status == ApplicationStatus.pending).toList();
-    final hired = all.where((a) => a.status == ApplicationStatus.accepted).toList();
-    final past = all
-        .where((a) => a.status != ApplicationStatus.pending && a.status != ApplicationStatus.accepted)
-        .toList();
+    final hired = all.where((a) => isActiveHire(a.status)).toList();
+    final past = all.where((a) => a.status != ApplicationStatus.pending && !isActiveHire(a.status)).toList();
     final visible = [active, hired, past][_segment];
 
     return Scaffold(

@@ -14,7 +14,7 @@ import '../../routing/route_paths.dart';
 /// duplicate authentication logic").
 ///
 /// Ending the Firebase session is ALL this does - it never touches the
-/// EGO `User` row in Supabase (there is no client-side "delete my
+/// Inaivu `User` row in Supabase (there is no client-side "delete my
 /// account" action anywhere in this app, and there shouldn't be one
 /// implied by signing out).
 ///

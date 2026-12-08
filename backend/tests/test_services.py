@@ -254,14 +254,20 @@ async def test_cannot_rate_same_job_direction_twice(db_session: AsyncSession) ->
 
 async def test_cannot_initiate_completion_verification_twice(db_session: AsyncSession) -> None:
     hiring_party_id = await _make_hiring_party(db_session)
+    worker_id = await _make_worker(db_session)
     category_id = await _make_category(db_session)
     job_id = await _make_job(db_session, hiring_party_id, category_id)
 
+    from app.repositories.job_match_repository import JobMatchRepository
+
+    match = await JobMatchRepository(db_session).create(job_id=job_id, worker_id=worker_id, status="payment_held")
+    await db_session.commit()
+
     service = CompletionVerificationService(db_session)
-    await service.initiate_verification(job_id, hiring_party_id, method="qr")
+    await service.create_for_match(match.match_id)
 
     with pytest.raises(DuplicateOperationError):
-        await service.initiate_verification(job_id, hiring_party_id, method="qr")
+        await service.create_for_match(match.match_id)
 
 
 # --- 7. Transaction rollback ------------------------------------------------
@@ -303,21 +309,21 @@ async def test_confirm_completion_by_both_parties_records_connection(db_session:
 
     from app.repositories.job_match_repository import JobMatchRepository
 
-    await JobMatchRepository(db_session).create(job_id=job_id, worker_id=worker_id, status="pending")
+    match = await JobMatchRepository(db_session).create(job_id=job_id, worker_id=worker_id, status="pending")
     await db_session.commit()
 
     verification_service = CompletionVerificationService(db_session)
-    await verification_service.initiate_verification(job_id, hiring_party_id, method="qr")
+    await verification_service.create_for_match(match.match_id)
 
     # Only the hiring party has confirmed so far - no connection yet.
     connection = await ConnectionRepository(db_session).get_by_pair(worker_id, hiring_party_id)
     assert connection is None
 
-    await verification_service.confirm_completion(job_id, hiring_party_id)
+    await verification_service.confirm_completion(match.match_id, hiring_party_id)
     connection = await ConnectionRepository(db_session).get_by_pair(worker_id, hiring_party_id)
     assert connection is None  # still not complete - only one side confirmed
 
-    final = await verification_service.confirm_completion(job_id, worker_id)
+    final = await verification_service.confirm_completion(match.match_id, worker_id)
     assert final.worker_confirmed is True
     assert final.hiring_party_confirmed is True
 
@@ -327,11 +333,11 @@ async def test_confirm_completion_by_both_parties_records_connection(db_session:
 
     # A second completed job between the same pair increments, not resets.
     job_id_2 = await _make_job(db_session, hiring_party_id, category_id)
-    await JobMatchRepository(db_session).create(job_id=job_id_2, worker_id=worker_id, status="pending")
+    match_2 = await JobMatchRepository(db_session).create(job_id=job_id_2, worker_id=worker_id, status="pending")
     await db_session.commit()
-    await verification_service.initiate_verification(job_id_2, hiring_party_id, method="qr")
-    await verification_service.confirm_completion(job_id_2, hiring_party_id)
-    await verification_service.confirm_completion(job_id_2, worker_id)
+    await verification_service.create_for_match(match_2.match_id)
+    await verification_service.confirm_completion(match_2.match_id, hiring_party_id)
+    await verification_service.confirm_completion(match_2.match_id, worker_id)
 
     connection = await ConnectionRepository(db_session).get_by_pair(worker_id, hiring_party_id)
     assert connection is not None
@@ -340,12 +346,18 @@ async def test_confirm_completion_by_both_parties_records_connection(db_session:
 
 async def test_only_hiring_party_or_assigned_worker_can_confirm_completion(db_session: AsyncSession) -> None:
     hiring_party_id = await _make_hiring_party(db_session)
+    worker_id = await _make_worker(db_session)
     category_id = await _make_category(db_session)
     job_id = await _make_job(db_session, hiring_party_id, category_id)
     unrelated_user_id = await _make_user(db_session)
 
+    from app.repositories.job_match_repository import JobMatchRepository
+
+    match = await JobMatchRepository(db_session).create(job_id=job_id, worker_id=worker_id, status="pending")
+    await db_session.commit()
+
     service = CompletionVerificationService(db_session)
-    await service.initiate_verification(job_id, hiring_party_id, method="qr")
+    await service.create_for_match(match.match_id)
 
     with pytest.raises(UnauthorizedOperationError):
-        await service.confirm_completion(job_id, unrelated_user_id)
+        await service.confirm_completion(match.match_id, unrelated_user_id)

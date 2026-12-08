@@ -22,7 +22,7 @@ class ProfileAvatarPicker extends StatelessWidget {
     this.placeholderIcon = Icons.person,
     this.size = 96,
     this.square = false,
-    this.color = const Color(0xFF3D3A39),
+    this.color = AppColors.inkSoft,
   });
 
   final String? imageUrl;

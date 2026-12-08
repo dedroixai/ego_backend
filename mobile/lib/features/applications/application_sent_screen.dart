@@ -69,7 +69,7 @@ class ApplicationSentScreen extends ConsumerWidget {
                       onTap: () => context.pop(),
                       child: Row(
                         children: [
-                          LetterTile(text: job.title),
+                          TradeTile(label: categoryName ?? job.title),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(

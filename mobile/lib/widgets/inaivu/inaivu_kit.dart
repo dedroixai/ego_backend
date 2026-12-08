@@ -202,25 +202,25 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// The blush square with a deep-red initial ("E" for Electrician).
-class LetterTile extends StatelessWidget {
-  const LetterTile({super.key, required this.text, this.size = 48});
+/// The blush square with a trade icon (a bolt for "Electrician", a truck
+/// for "Delivery", ...) - the leading avatar for a job wherever one's
+/// shown as a compact row (job lists, applications, the post-a-job
+/// summary). [label] is the job's category name when known, else its
+/// title - see `iconForTrade` below for the matching.
+class TradeTile extends StatelessWidget {
+  const TradeTile({super.key, required this.label, this.size = 48});
 
-  final String text;
+  final String label;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final letter = text.trim().isEmpty ? '?' : text.trim().substring(0, 1).toUpperCase();
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(size * 0.3)),
-      child: Text(
-        letter,
-        style: TextStyle(fontSize: size * 0.38, fontWeight: FontWeight.w900, color: AppColors.accentDeep),
-      ),
+      child: Icon(iconForTrade(label), size: size * 0.44, color: AppColors.accentDeep),
     );
   }
 }
@@ -233,7 +233,7 @@ class InitialsAvatar extends StatelessWidget {
     required this.name,
     this.imageUrl,
     this.size = 48,
-    this.color = const Color(0xFF3D3A39),
+    this.color = AppColors.inkSoft,
     this.square = false,
   });
 

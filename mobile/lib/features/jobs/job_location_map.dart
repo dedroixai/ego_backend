@@ -66,7 +66,7 @@ class _JobLocationMapState extends ConsumerState<JobLocationMap> {
                 children: [
                   TileLayer(
                     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.ego.egoMobile',
+                    userAgentPackageName: 'com.inaivu.inaivuMobile',
                   ),
                   MarkerLayer(
                     markers: [

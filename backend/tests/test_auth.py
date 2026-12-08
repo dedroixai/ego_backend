@@ -4,7 +4,7 @@ Never uses real Firebase credentials or makes real network calls -
 `firebase_admin.auth.verify_id_token` and Firebase app initialization are
 both mocked. Hits the real GET /api/v1/users/me endpoint via FastAPI's
 TestClient to exercise the full dependency chain (header parsing -> token
-verification -> EGO user mapping) end to end, not just the dependency
+verification -> Inaivu user mapping) end to end, not just the dependency
 function in isolation.
 
 Tests 1-4 and 8 below fail INSIDE `get_current_firebase_user` (missing/
@@ -125,9 +125,9 @@ def test_revoked_token() -> None:
 # --- 5. Valid token, never-before-seen identity -> auto-provisioned --------
 
 
-async def test_valid_token_auto_provisions_a_new_ego_user(db_session: AsyncSession, caplog) -> None:
+async def test_valid_token_auto_provisions_a_new_inaivu_user(db_session: AsyncSession, caplog) -> None:
     """A valid token must authenticate successfully (never 401) and, for a
-    Firebase UID with no existing EGO User, create one automatically
+    Firebase UID with no existing Inaivu User, create one automatically
     (Firebase Phone Auth's own "first verification = registration"
     semantics, mirrored on the backend). Also asserts the raw token/header
     value is never written to the logs."""
@@ -156,7 +156,7 @@ async def test_valid_token_auto_provisions_a_new_ego_user(db_session: AsyncSessi
         assert "super-secret-valid-token-value" not in record.getMessage()
 
 
-# --- 6/7. A returning identity maps to the SAME EGO User, not a new one ---
+# --- 6/7. A returning identity maps to the SAME Inaivu User, not a new one ---
 
 
 async def test_valid_token_for_an_existing_identity_returns_the_same_user_not_a_duplicate(
@@ -197,9 +197,9 @@ async def test_protected_endpoint_with_authentication_reaches_full_dependency_ch
     db_session: AsyncSession,
 ) -> None:
     """Proves the full chain - Authorization header -> Firebase token
-    verification -> EGO user lookup/auto-provisioning - is wired end to
+    verification -> Inaivu user lookup/auto-provisioning - is wired end to
     end: a valid token never gets a 401, and reaches a real 200 with a
-    real EGO user, not an earlier failure."""
+    real Inaivu user, not an earlier failure."""
     p1, p2 = _patched_firebase(verify_result=_decoded_token(uid="firebase-uid-full-chain", phone_number="+919876500003"))
     with p1, p2:
         async with await _client_with_db(db_session) as ac:

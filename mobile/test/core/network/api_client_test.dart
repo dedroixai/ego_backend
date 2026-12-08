@@ -1,9 +1,9 @@
 import 'package:dio/dio.dart';
-import 'package:ego_mobile/core/config/app_config.dart';
-import 'package:ego_mobile/core/errors/app_exception.dart';
-import 'package:ego_mobile/core/network/api_client.dart';
-import 'package:ego_mobile/core/network/auth_interceptor.dart';
-import 'package:ego_mobile/services/auth/token_provider.dart';
+import 'package:inaivu_mobile/core/config/app_config.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/core/network/api_client.dart';
+import 'package:inaivu_mobile/core/network/auth_interceptor.dart';
+import 'package:inaivu_mobile/services/auth/token_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_http_client_adapter.dart';

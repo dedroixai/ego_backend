@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:ego_mobile/core/errors/app_exception.dart';
-import 'package:ego_mobile/widgets/feedback/skeleton_job_list.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/widgets/feedback/skeleton_job_list.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -91,6 +92,9 @@ void main() {
     // "Available jobs" now that both sections exist.
     expect(find.text('Fix leaking pipe'), findsWidgets);
     expect(find.textContaining('₹1,500'), findsWidgets);
+    // A trade icon (matched from the job's real category, "Plumbing"),
+    // never a plain initial letter.
+    expect(find.byIcon(Icons.plumbing_outlined), findsWidgets);
   });
 
   testWidgets('6. Loading state appears', (tester) async {
@@ -182,24 +186,17 @@ void main() {
     expect(find.text('Hi there 👋'), findsOneWidget); // no fake name
   });
 
-  testWidgets('Signed-in Business mode shows real stats and the post-a-job card', (tester) async {
+  testWidgets('Signed-in Business Home looks exactly like the guest Home - no job list, no counts', (tester) async {
     final (auth, _) = signedInFirebaseAuth();
     final businessApiService = MockBusinessApiService();
     when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
     final jobApiService = fakeEmptyJobApiService();
     when(
-      () => jobApiService.listMyJobs(
-        limit: any(named: 'limit'),
-        offset: any(named: 'offset'),
-      ),
+      () => jobApiService.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset')),
     ).thenAnswer((_) async => [fakeJobJson(title: 'Site Electrician')]);
     final applicationApiService = fakeEmptyApplicationApiService();
     when(
-      () => applicationApiService.listApplicationsForJob(
-        any(),
-        limit: any(named: 'limit'),
-        offset: any(named: 'offset'),
-      ),
+      () => applicationApiService.listApplicationsForJob(any(), limit: any(named: 'limit'), offset: any(named: 'offset')),
     ).thenAnswer((_) async => [fakeApplicantJson()]);
 
     await tester.pumpWidget(
@@ -214,10 +211,68 @@ void main() {
     await tester.tap(find.text('Hire workers'));
     await tester.pumpAndSettle();
 
+    // The business's identity still shows in the header...
     expect(find.text('Acme Repairs'), findsOneWidget);
+    // ...but the body is the same "Hire verified workers today" layout a
+    // guest sees - the business's own jobs and their counts live only on
+    // the Applicants tab (My Jobs) now, never on Home.
+    expect(find.text('Hire verified\nworkers today'), findsOneWidget);
+    expect(find.text('Active jobs'), findsNothing);
+    expect(find.text('New applicants'), findsNothing);
+    expect(find.text('Post a new job'), findsNothing);
+    expect(find.text('Your jobs'), findsNothing);
+    expect(find.text('Site Electrician'), findsNothing);
+  });
+
+  testWidgets('Signed-in Business header shows the same detected location as Find work', (tester) async {
+    final (auth, _) = signedInFirebaseAuth();
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
+
+    await tester.pumpWidget(buildTestApp(firebaseAuth: auth, businessApiService: businessApiService));
+    await tester.pumpAndSettle();
+
+    // Worker mode (the default) resolves and shows the device location.
+    expect(find.text('Mumbai'), findsOneWidget);
+
+    await tester.tap(find.text('Hire workers'));
+    await tester.pumpAndSettle();
+
+    // Same shared location, now shown at the top of Hire too - not a
+    // second, independent one.
+    expect(find.text('Mumbai'), findsOneWidget);
+  });
+
+  testWidgets('My Jobs (Applicants tab) is where a business sees its jobs and counts', (tester) async {
+    final (auth, _) = signedInFirebaseAuth();
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
+    final jobApiService = fakeEmptyJobApiService();
+    when(
+      () => jobApiService.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset')),
+    ).thenAnswer((_) async => [fakeJobJson(title: 'Site Electrician')]);
+    final applicationApiService = fakeEmptyApplicationApiService();
+    when(
+      () => applicationApiService.listApplicationsForJob(any(), limit: any(named: 'limit'), offset: any(named: 'offset')),
+    ).thenAnswer((_) async => [fakeApplicantJson()]);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        firebaseAuth: auth,
+        businessApiService: businessApiService,
+        jobApiService: jobApiService,
+        applicationApiService: applicationApiService,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hire workers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Applicants'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('My jobs'), findsOneWidget);
     expect(find.text('Active jobs'), findsOneWidget);
     expect(find.text('New applicants'), findsOneWidget);
-    expect(find.text('Post a new job'), findsOneWidget);
     expect(find.text('Site Electrician'), findsOneWidget);
     expect(find.text('1 new'), findsOneWidget); // one pending applicant, from the real endpoint
   });

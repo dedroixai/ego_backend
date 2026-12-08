@@ -39,7 +39,7 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
     return switch (_filter) {
       _Filter.all => true,
       _Filter.pending => status == ApplicationStatus.pending,
-      _Filter.hired => status == ApplicationStatus.accepted,
+      _Filter.hired => isActiveHire(status),
       _Filter.rejected => status == ApplicationStatus.rejected || status == ApplicationStatus.withdrawn,
     };
   }

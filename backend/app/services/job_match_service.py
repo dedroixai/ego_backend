@@ -41,6 +41,18 @@ Two separate transition tables (not one shared graph) because *who* may
 reach which state differs: only the business may set accepted/rejected;
 only the worker may set withdrawn.
 
+## Post-hire lifecycle (payment/check-in/completion task)
+
+`accepted` is no longer a dead end: `mark_payment_held` is a new
+system-only transition (no client-supplied status string, no requester
+ownership check - called exclusively by `PaymentService` once Razorpay
+captures a payment for this hire, mirroring the "system-only transitions"
+pattern used across the post-hire services). `in_progress`/`completed`
+follow the same pattern in the check-in/completion tasks. These are
+intentionally NOT reachable through `review_application`'s
+`_BUSINESS_TRANSITIONS`/`_WORKER_TRANSITIONS` dicts, which continue to
+model only what a human caller may request directly.
+
 ## Duplicate applications - service-layer only (see repository docstring)
 
 `app/repositories/job_match_repository.py`'s `get_by_job_and_worker` is
@@ -99,6 +111,15 @@ _WORKER_TRANSITIONS: dict[str, set[str]] = {
 # Only jobs in this status accept new applications - directly follows from
 # docs/job-lifecycle.md's adopted vocabulary ("open" = published/visible).
 _APPLICATION_ELIGIBLE_JOB_STATUS = "open"
+
+# System-only transitions (see module docstring) - each maps the status a
+# match must currently be in to reach the given new status via its own
+# dedicated internal method, never a client-supplied string.
+_SYSTEM_TRANSITIONS: dict[str, str] = {
+    "accepted": "payment_held",
+    "payment_held": "in_progress",
+    "in_progress": "completed",
+}
 
 
 class JobMatchService(BaseService):
@@ -274,3 +295,37 @@ class JobMatchService(BaseService):
         if not (is_applicant or is_job_owner):
             raise UnauthorizedOperationError("You do not have permission to view this application.")
         return match
+
+    # --- System-only: called exclusively by other post-hire services, ------
+    # --- never a route --------------------------------------------------
+
+    async def _apply_system_transition(self, match_id: uuid.UUID, new_status: str) -> JobMatch:
+        """Shared by every system-only transition below - no requester/
+        ownership check, since there is no human caller for any of them."""
+        match = await self.get_match(match_id)
+        if _SYSTEM_TRANSITIONS.get(match.status) != new_status:
+            raise InvalidStateTransitionError(
+                f"Cannot transition a match from '{match.status}' to '{new_status}'."
+            )
+        try:
+            updated = await self._matches.update(match, status=new_status)
+        except RepositoryError as exc:
+            await self._rollback_and_raise(exc)
+        await self._commit()
+        return updated
+
+    async def mark_payment_held(self, match_id: uuid.UUID) -> JobMatch:
+        """Called exclusively by `PaymentService._apply_payment_captured`,
+        immediately after Razorpay confirms a captured payment. See module
+        docstring."""
+        return await self._apply_system_transition(match_id, "payment_held")
+
+    async def mark_in_progress(self, match_id: uuid.UUID) -> JobMatch:
+        """Called exclusively by `CheckInService.verify_pin`, immediately
+        after the worker enters the correct check-in PIN."""
+        return await self._apply_system_transition(match_id, "in_progress")
+
+    async def mark_completed(self, match_id: uuid.UUID) -> JobMatch:
+        """Called exclusively by `CompletionVerificationService.confirm_completion`,
+        the instant both sides have confirmed for the first time."""
+        return await self._apply_system_transition(match_id, "completed")

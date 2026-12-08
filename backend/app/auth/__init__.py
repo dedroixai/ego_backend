@@ -1,11 +1,11 @@
-"""Firebase-based authentication AND authorization for the EGO API.
+"""Firebase-based authentication AND authorization for the Inaivu API.
 
 Firebase Authentication owns user identity (Flutter <-> Firebase). This
 package verifies Firebase ID tokens server-side, maps the verified
-identity onto EGO's own `User` record in Supabase PostgreSQL (which
+identity onto Inaivu's own `User` record in Supabase PostgreSQL (which
 remains the source of truth for application data), and separately
 determines what that user is allowed to do (Worker/Business authorization)
-from EGO's own database - never from a client-supplied role claim. See
+from Inaivu's own database - never from a client-supplied role claim. See
 docs/authentication.md and docs/user-role-architecture.md.
 """
 
@@ -19,7 +19,7 @@ from app.auth.exceptions import (
     AuthenticationError,
     AuthorizationError,
     BusinessProfileRequiredError,
-    EgoUserNotFoundError,
+    InaivuUserNotFoundError,
     ExpiredTokenError,
     FirebaseUserNotFoundError,
     InvalidTokenError,
@@ -44,7 +44,7 @@ __all__ = [
     "ExpiredTokenError",
     "RevokedTokenError",
     "FirebaseUserNotFoundError",
-    "EgoUserNotFoundError",
+    "InaivuUserNotFoundError",
     "UserMappingNotConfiguredError",
     "AuthorizationError",
     "WorkerProfileRequiredError",

@@ -4,7 +4,7 @@ architecture:
     Route -> Pydantic Schema -> Service -> Repository -> SQLAlchemy -> Supabase
 
 Both endpoints depend on `get_current_user` (app/auth/dependencies.py):
-the authenticated Firebase identity determines which EGO user is acted on
+the authenticated Firebase identity determines which Inaivu user is acted on
 - the client can never supply a user ID. See docs/user-api.md.
 
 Supersedes the temporary `GET /api/v1/auth/me` from the previous task

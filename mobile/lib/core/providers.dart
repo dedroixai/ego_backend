@@ -8,20 +8,26 @@ import '../features/auth/auth_state.dart';
 import '../repositories/application_repository.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/business_repository.dart';
+import '../repositories/check_in_repository.dart';
+import '../repositories/completion_verification_repository.dart';
 import '../repositories/device_token_repository.dart';
 import '../repositories/job_category_repository.dart';
 import '../repositories/job_repository.dart';
 import '../repositories/message_repository.dart';
 import '../repositories/notification_repository.dart';
+import '../repositories/payment_repository.dart';
 import '../repositories/user_repository.dart';
 import '../repositories/worker_repository.dart';
 import '../services/api/application_api_service.dart';
 import '../services/api/business_api_service.dart';
+import '../services/api/check_in_api_service.dart';
+import '../services/api/completion_verification_api_service.dart';
 import '../services/api/device_token_api_service.dart';
 import '../services/api/job_api_service.dart';
 import '../services/api/job_category_api_service.dart';
 import '../services/api/message_api_service.dart';
 import '../services/api/notification_api_service.dart';
+import '../services/api/payment_api_service.dart';
 import '../services/api/user_api_service.dart';
 import '../services/api/worker_api_service.dart';
 import '../services/auth/firebase_auth_service.dart';
@@ -124,6 +130,14 @@ final notificationApiServiceProvider = Provider<NotificationApiService>(
 
 final messageApiServiceProvider = Provider<MessageApiService>((ref) => MessageApiService(ref.watch(apiClientProvider)));
 
+final paymentApiServiceProvider = Provider<PaymentApiService>((ref) => PaymentApiService(ref.watch(apiClientProvider)));
+
+final checkInApiServiceProvider = Provider<CheckInApiService>((ref) => CheckInApiService(ref.watch(apiClientProvider)));
+
+final completionVerificationApiServiceProvider = Provider<CompletionVerificationApiService>(
+  (ref) => CompletionVerificationApiService(ref.watch(apiClientProvider)),
+);
+
 // --- Repositories (what controllers/widgets actually depend on) -------
 // authRepositoryProvider is defined above, next to authStateProvider.
 
@@ -157,6 +171,18 @@ final messageRepositoryProvider = Provider<MessageRepository>(
 
 final notificationRepositoryProvider = Provider<NotificationRepository>(
   (ref) => NotificationRepository(ref.watch(notificationApiServiceProvider)),
+);
+
+final paymentRepositoryProvider = Provider<PaymentRepository>(
+  (ref) => PaymentRepository(ref.watch(paymentApiServiceProvider)),
+);
+
+final checkInRepositoryProvider = Provider<CheckInRepository>(
+  (ref) => CheckInRepository(ref.watch(checkInApiServiceProvider)),
+);
+
+final completionVerificationRepositoryProvider = Provider<CompletionVerificationRepository>(
+  (ref) => CompletionVerificationRepository(ref.watch(completionVerificationApiServiceProvider)),
 );
 
 // --- Storage (Task 20 - profile images) --------------------------------

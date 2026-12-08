@@ -1,8 +1,8 @@
-import 'package:ego_mobile/models/application.dart';
-import 'package:ego_mobile/models/business.dart';
-import 'package:ego_mobile/models/job.dart';
-import 'package:ego_mobile/models/user.dart';
-import 'package:ego_mobile/models/worker.dart';
+import 'package:inaivu_mobile/models/application.dart';
+import 'package:inaivu_mobile/models/business.dart';
+import 'package:inaivu_mobile/models/job.dart';
+import 'package:inaivu_mobile/models/user.dart';
+import 'package:inaivu_mobile/models/worker.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Step 6 - each model mirrors the backend's actual response schema

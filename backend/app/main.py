@@ -20,10 +20,16 @@ configure_logging()
 
 
 def create_application() -> FastAPI:
+    # Interactive API docs and the schema are for development only - hide
+    # them in production so the full route list isn't publicly browsable.
+    is_production = settings.ENV.lower() == "production"
     app = FastAPI(
         title=settings.APP_NAME,
         version="0.1.0",
         debug=settings.DEBUG,
+        docs_url=None if is_production else "/docs",
+        redoc_url=None if is_production else "/redoc",
+        openapi_url=None if is_production else "/openapi.json",
     )
 
     if settings.cors_origins:

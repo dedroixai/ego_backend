@@ -1,4 +1,4 @@
-package com.ego.ego_mobile
+package com.inaivu.inaivu_mobile
 
 import io.flutter.embedding.android.FlutterActivity
 

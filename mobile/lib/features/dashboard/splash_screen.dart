@@ -6,7 +6,7 @@ import '../../core/theme/app_colors.dart';
 /// brief window between app launch and Firebase reporting a definitive
 /// sign-in state (`AuthStatus.initializing` - `auth_state.dart`), so a
 /// returning signed-in user never sees a flash of signed-out content.
-/// Wired in `main.dart`'s `EgoApp` builder (via an `AnimatedSwitcher`),
+/// Wired in `main.dart`'s `InaivuApp` builder (via an `AnimatedSwitcher`),
 /// not a route, so it never touches go_router.
 ///
 /// White canvas, app icon, "People work / together." and a thin red
@@ -57,7 +57,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     return Scaffold(
       // Matches android/.../values/colors.xml's launch_background and the
       // iOS LaunchScreen storyboard background.
-      backgroundColor: AppColors.navy,
+      backgroundColor: AppColors.splashBackground,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(36, 0, 36, 40),

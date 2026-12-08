@@ -14,6 +14,22 @@ equivalent field if one does not already exist"), following the same
 precedent already used for `Job.status`/application status vocabulary -
 see docs/storage-architecture.md for the full reasoning. Stores a Firebase
 Storage download URL, never the image binary itself.
+
+`razorpay_account_id`/`payout_method`/`payout_account_status`/
+`payout_last4` (post-hire lifecycle task, new) - payout prerequisite for
+the real-money escrow-release flow. The worker never talks to Razorpay
+directly; the backend proxies Razorpay's Linked Account (Route) API and
+stores only the returned account id here, never raw bank/UPI details -
+same "store the URL/id, not the sensitive payload" precedent already used
+for `profile_image_url` (a Storage reference, not image bytes) and
+`bank_details` (already flagged sensitive, excluded from the general
+response - see docs/database-design.md Section 7.7). `payout_last4` is a
+masked display value only ("Payout to ****1234"), not derivable from
+`razorpay_account_id` alone, so it's stored separately at setup time.
+`payout_account_status` mirrors Razorpay's own linked-account
+`activation_status` (`not_configured` / `pending` / `activated` /
+`rejected`) - service-layer-only vocabulary, no DB CHECK, consistent with
+every other status-shaped column in this schema.
 """
 
 import uuid
@@ -58,6 +74,10 @@ class Worker(Base):
     bank_details: Mapped[str | None] = mapped_column(Text, nullable=True)
     verified_badge: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     profile_image_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    razorpay_account_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    payout_method: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    payout_account_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    payout_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="worker")
     matches: Mapped[list["JobMatch"]] = relationship(back_populates="worker")

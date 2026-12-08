@@ -7,7 +7,7 @@ authentication at all, matching the product flow's public dashboard.
 
 Protected: `POST /jobs`, `PATCH /jobs/{job_id}` - both depend on
 `get_current_business` (Task 10), not `get_current_user`: ownership is
-derived as Firebase UID -> EGO User -> Business Profile -> Job, exactly as
+derived as Firebase UID -> Inaivu User -> Business Profile -> Job, exactly as
 Task 11 specifies. A worker (or any user without a Business profile) is
 rejected with 403 before ever reaching the service layer. `business.user_id`
 becomes the job's `hiring_party_id` - never accepted from the client.

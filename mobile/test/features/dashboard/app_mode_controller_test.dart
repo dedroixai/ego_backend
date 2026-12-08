@@ -1,5 +1,5 @@
-import 'package:ego_mobile/features/dashboard/app_mode.dart';
-import 'package:ego_mobile/features/dashboard/app_mode_controller.dart';
+import 'package:inaivu_mobile/features/dashboard/app_mode.dart';
+import 'package:inaivu_mobile/features/dashboard/app_mode_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

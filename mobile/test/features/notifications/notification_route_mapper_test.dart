@@ -1,6 +1,6 @@
-import 'package:ego_mobile/features/notifications/notification_route_mapper.dart';
-import 'package:ego_mobile/models/app_notification.dart';
-import 'package:ego_mobile/routing/route_paths.dart';
+import 'package:inaivu_mobile/features/notifications/notification_route_mapper.dart';
+import 'package:inaivu_mobile/models/app_notification.dart';
+import 'package:inaivu_mobile/routing/route_paths.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Task 21 Step 20 case 14 ("Navigation from notification") - the pure

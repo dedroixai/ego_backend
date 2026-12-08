@@ -1,10 +1,10 @@
 """FastAPI authentication dependencies.
 
-    Firebase ID Token -> verify -> Firebase UID -> find/create EGO User -> User
+    Firebase ID Token -> verify -> Firebase UID -> find/create Inaivu User -> User
 
 `get_current_firebase_user` handles the first half (pure Firebase identity
 verification, no database access). `get_current_user` handles the second
-half: mapping that identity to an EGO `User` row via `users.firebase_uid`,
+half: mapping that identity to an Inaivu `User` row via `users.firebase_uid`,
 auto-provisioning one on first sign-in (see its own docstring) - see
 docs/authentication.md "AUTHENTICATION SCHEMA DECISION" for the history of
 why this was deliberately deferred until the schema decision was made.
@@ -91,14 +91,14 @@ async def get_current_user(
     firebase_user: Annotated[FirebaseUser, Depends(get_current_firebase_user)],
     session: DBSession,
 ) -> User:
-    """Map the verified Firebase identity to the corresponding EGO `User`,
+    """Map the verified Firebase identity to the corresponding Inaivu `User`,
     auto-provisioning one on first sign-in.
 
     Firebase Phone Auth (the app's only sign-in method - see
     docs/flutter-authentication.md) never distinguishes a new account from
     a returning one: the first successful phone verification for a number
     IS the registration. This mirrors that on the backend - there is no
-    separate "create my EGO account" endpoint; the first authenticated
+    separate "create my Inaivu account" endpoint; the first authenticated
     request from a never-before-seen Firebase identity creates the row.
 
     Explicitly commits after creating a new row (rather than leaving it to
@@ -129,7 +129,7 @@ async def get_current_user(
         # from another sign-in method.
         raise UserMappingNotConfiguredError(
             "This Firebase identity has no phone number, and phone is required "
-            "to create an EGO account. See docs/authentication.md."
+            "to create an Inaivu account. See docs/authentication.md."
         )
 
     try:
@@ -152,7 +152,7 @@ async def get_current_user(
 #
 # Everything above is AUTHENTICATION - "who is this user?" (Firebase).
 # Everything below is AUTHORIZATION - "what is this user allowed to do?"
-# (EGO's own database). The backend never trusts a `role="worker"` or
+# (Inaivu's own database). The backend never trusts a `role="worker"` or
 # `role="business"` claim from Flutter - these dependencies re-derive
 # permission from whether a Worker/HiringParty *row exists* for the
 # already-authenticated user (docs/user-role-architecture.md Part 1/2).

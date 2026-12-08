@@ -11,6 +11,7 @@ import '../../widgets/cards/job_card.dart';
 import '../../widgets/feedback/empty_state.dart';
 import '../../widgets/feedback/skeleton_job_list.dart';
 import '../../widgets/inaivu/inaivu_kit.dart';
+import '../applications/application_card.dart';
 import '../applications/my_applications_controller.dart';
 import '../business/job_categories_provider.dart';
 import '../jobs/job_details_controller.dart';
@@ -322,22 +323,42 @@ class _NewestJobsList extends ConsumerWidget {
 }
 
 /// The red card at the top of the signed-in worker home - the worker's
-/// most recent ACCEPTED application (a real hire), with directions (the
-/// job's page, which has the map) and a message button to the employer.
-/// Hidden entirely when there is no accepted application.
+/// most relevant active hire, with a status-appropriate primary action
+/// (pay-pending -> nothing to do yet, payment secured -> check in, in
+/// progress -> mark complete) and a message button to the employer.
+/// Hidden entirely when there is no active hire. Picks whichever hire
+/// needs attention first - `payment_held`/`in_progress` (something to do
+/// right now) over a bare `accepted` (still waiting on the business to
+/// pay) over `completed` (nothing left to do) - rather than an arbitrary
+/// "first accepted" pick, since a worker can have more than one hire at once.
 class _ShiftCard extends ConsumerWidget {
   const _ShiftCard();
+
+  static const _priority = {
+    ApplicationStatus.paymentHeld: 0,
+    ApplicationStatus.inProgress: 0,
+    ApplicationStatus.accepted: 1,
+    ApplicationStatus.completed: 2,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final applications = ref.watch(myApplicationsProvider).value ?? const <Application>[];
-    final hired = applications.where((a) => a.status == ApplicationStatus.accepted).toList();
+    final hired = applications.where((a) => isActiveHire(a.status)).toList()
+      ..sort((a, b) => (_priority[a.status] ?? 9).compareTo(_priority[b.status] ?? 9));
     if (hired.isEmpty) return const SizedBox.shrink();
 
     final application = hired.first;
     final job = ref.watch(jobDetailsProvider(application.jobId)).value;
     if (job == null) return const SizedBox.shrink();
     final categoryName = categoryNameFor(ref, job.categoryId);
+
+    final (statusLabel, actionIcon, actionLabel) = switch (application.status) {
+      ApplicationStatus.paymentHeld => ('Payment secured', Icons.pin_outlined, 'Check in'),
+      ApplicationStatus.inProgress => ('In progress', Icons.check_circle_outline, 'Mark complete'),
+      ApplicationStatus.completed => ('Completed', Icons.celebration_outlined, 'View'),
+      _ => ('Hired', Icons.hourglass_empty_rounded, 'Awaiting payment'),
+    };
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
@@ -360,7 +381,10 @@ class _ShiftCard extends ConsumerWidget {
                     ),
                   ),
                 ),
-                StatusPill(label: hired.length > 1 ? 'Hired · ${hired.length}' : 'Hired', tone: PillTone.light),
+                StatusPill(
+                  label: hired.length > 1 ? '$statusLabel · ${hired.length}' : statusLabel,
+                  tone: PillTone.light,
+                ),
               ],
             ),
             const SizedBox(height: 14),
@@ -383,9 +407,11 @@ class _ShiftCard extends ConsumerWidget {
                 Expanded(
                   child: _ShiftButton(
                     dark: true,
-                    icon: Icons.near_me_outlined,
-                    label: 'Directions',
-                    onTap: () => context.push(RoutePaths.jobDetailPath(job.jobId)),
+                    icon: actionIcon,
+                    label: actionLabel,
+                    onTap: application.status == ApplicationStatus.accepted
+                        ? null
+                        : () => context.push(RoutePaths.activeHirePath(application.matchId)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -412,7 +438,7 @@ class _ShiftButton extends StatelessWidget {
   final bool dark;
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../features/applications/application_card.dart';
 import '../../features/business/applicants_controller.dart';
 import '../../models/application.dart';
 import '../../models/job.dart';
@@ -26,7 +27,7 @@ class BusinessJobCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final applicants = ref.watch(applicantsProvider(job.jobId)).value;
     final pending = applicants?.where((a) => a.application.status == ApplicationStatus.pending).length ?? 0;
-    final hired = applicants?.where((a) => a.application.status == ApplicationStatus.accepted).length ?? 0;
+    final hired = applicants?.where((a) => isActiveHire(a.application.status)).length ?? 0;
 
     final badge = pending > 0
         ? StatusPill(label: '$pending new', tone: PillTone.accent)
@@ -107,7 +108,7 @@ class _StackDot extends StatelessWidget {
   final int index;
   final String? name;
 
-  static const _colors = [Color(0xFF3D3A39), Color(0xFF8A8685), Color(0xFFF6B8AA)];
+  static const _colors = [AppColors.inkSoft, AppColors.textTertiary, AppColors.accentLight];
 
   @override
   Widget build(BuildContext context) {

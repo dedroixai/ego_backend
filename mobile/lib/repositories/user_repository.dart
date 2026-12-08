@@ -1,7 +1,7 @@
 import '../models/user.dart';
 import '../services/api/user_api_service.dart';
 
-/// Everything a widget/controller needs for the EGO `User` profile -
+/// Everything a widget/controller needs for the Inaivu `User` profile -
 /// JSON-to-model mapping happens here, exactly once, so nothing above
 /// this layer ever touches a raw `Map<String, dynamic>` from the network.
 class UserRepository {

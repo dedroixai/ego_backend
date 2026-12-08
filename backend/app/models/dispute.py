@@ -13,6 +13,12 @@ required to reference a job. This is flagged as counter-intuitive and
 UNRESOLVED in docs/database-design.md Section 7.14; implemented literally
 per the diagram rather than "fixed" silently. Confirm before relying on
 this in application code.
+
+`match_id` (post-hire lifecycle task, new, also nullable) - pinpoints
+which specific hire a dispute is about, once a job has multiple
+simultaneous accepted workers a bare `job_id` alone is ambiguous. Kept
+alongside `job_id` rather than replacing it - a pre-hire or job-level
+dispute (no specific worker involved) still only has `job_id`.
 """
 
 import uuid
@@ -26,6 +32,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.job import Job
+    from app.models.job_match import JobMatch
     from app.models.user import User
 
 
@@ -36,11 +43,15 @@ class Dispute(Base):
     job_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("jobs.job_id"), nullable=True, index=True
     )
+    match_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("job_matches.match_id"), nullable=True, index=True
+    )
     raised_by: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.user_id"), nullable=False)
 
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="open")
 
     job: Mapped["Job | None"] = relationship(back_populates="dispute")
+    match: Mapped["JobMatch | None"] = relationship()
     raised_by_user: Mapped["User"] = relationship(back_populates="disputes_raised")
 
     def __repr__(self) -> str:

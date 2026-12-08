@@ -8,6 +8,7 @@ relationship() targets used across model modules.
 
 from app.db.base import Base
 from app.models.business import HiringParty
+from app.models.check_in import CheckIn
 from app.models.completion_verification import CompletionVerification
 from app.models.connection import Connection
 from app.models.device_token import DeviceToken
@@ -19,6 +20,7 @@ from app.models.kyc import KYC
 from app.models.message import Message
 from app.models.notification import Notification
 from app.models.payment import Payment
+from app.models.payment_webhook_event import PaymentWebhookEvent
 from app.models.rating import Rating
 from app.models.user import User
 from app.models.withdrawal import Withdrawal
@@ -26,6 +28,7 @@ from app.models.worker import Worker
 
 __all__ = [
     "Base",
+    "CheckIn",
     "CompletionVerification",
     "Connection",
     "DeviceToken",
@@ -38,6 +41,7 @@ __all__ = [
     "Message",
     "Notification",
     "Payment",
+    "PaymentWebhookEvent",
     "Rating",
     "User",
     "Withdrawal",

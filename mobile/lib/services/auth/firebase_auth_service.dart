@@ -32,7 +32,7 @@ class OtpAutoVerified extends OtpRequestResult {
 ///
 /// Deliberately thin: this wraps identity/session concerns only
 /// (who's signed in, their token, sign out, auth-state changes). It knows
-/// nothing about the EGO backend's `User`/`Worker`/`HiringParty` - that
+/// nothing about the Inaivu backend's `User`/`Worker`/`HiringParty` - that
 /// mapping is `UserRepository`'s job.
 ///
 /// Only the standard CLIENT-SIDE Firebase config (the `firebase_options`

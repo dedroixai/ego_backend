@@ -6,7 +6,7 @@ Source: app/models/device_token.py, docs/notifications.md.
 and the simple "app launches, re-sends its current token every time"
 pattern both mean the SAME token value can arrive more than once. If the
 token already exists (regardless of which user it was previously
-attached to - a device can be signed into a different EGO account than
+attached to - a device can be signed into a different Inaivu account than
 before, e.g. after a logout/login as someone else on the same physical
 phone), it's reassigned to the current requester rather than rejected as
 a duplicate; if not, a new row is created. Either way the end state is

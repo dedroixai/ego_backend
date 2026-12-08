@@ -8,7 +8,7 @@ validation):
 - "Not authenticated" / "authenticated but unmapped" cases hit the REAL,
   unmodified dependency chain (Firebase verification mocked, exactly like
   tests/test_auth.py - never real Firebase network calls).
-- "Authenticated and mapped to an EGO user" cases use FastAPI's
+- "Authenticated and mapped to an Inaivu user" cases use FastAPI's
   `app.dependency_overrides` for `get_current_user` (a standard, correct
   testing technique - not a shortcut in the *application* architecture,
   which is untouched) combined with the REAL disposable test database (see
@@ -111,10 +111,10 @@ async def test_get_me_invalid_authentication() -> None:
     assert response.status_code == 401
 
 
-async def test_get_me_valid_firebase_auth_but_not_mapped_to_ego_user() -> None:
+async def test_get_me_valid_firebase_auth_but_not_mapped_to_inaivu_user() -> None:
     """Cases 3 + 5 together: a genuinely valid Firebase token, verified for
     real by the real dependency chain, that currently cannot be mapped to
-    an EGO user - see docs/authentication.md."""
+    an Inaivu user - see docs/authentication.md."""
     p1, p2 = _patched_firebase(verify_result={"uid": "some-firebase-uid"})
     with p1, p2:
         async with await _client() as client:
@@ -122,7 +122,7 @@ async def test_get_me_valid_firebase_auth_but_not_mapped_to_ego_user() -> None:
     assert response.status_code == 501
 
 
-async def test_get_me_firebase_user_mapped_to_ego_user(db_session: AsyncSession) -> None:
+async def test_get_me_firebase_user_mapped_to_inaivu_user(db_session: AsyncSession) -> None:
     """Case 4: simulates what `get_current_user` will return once the
     schema gap is resolved, via dependency override - see module docstring."""
     user = await _seed_user(db_session, language="en", role="worker")

@@ -14,8 +14,8 @@ from app.repositories.base import BaseRepository
 class CompletionVerificationRepository(BaseRepository[CompletionVerification]):
     model = CompletionVerification
 
-    async def get_by_job(self, job_id: uuid.UUID) -> CompletionVerification | None:
+    async def get_by_match(self, match_id: uuid.UUID) -> CompletionVerification | None:
         result = await self.session.execute(
-            select(CompletionVerification).where(CompletionVerification.job_id == job_id)
+            select(CompletionVerification).where(CompletionVerification.match_id == match_id)
         )
         return result.scalar_one_or_none()

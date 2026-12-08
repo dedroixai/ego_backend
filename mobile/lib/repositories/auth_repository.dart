@@ -7,7 +7,7 @@ import '../services/auth/firebase_auth_service.dart';
 /// its corresponding `*ApiService`, even though this one talks to
 /// Firebase instead of FastAPI. Kept separate from `UserRepository`
 /// (which talks to `GET/PATCH /api/v1/users/me`) deliberately - "am I
-/// signed in, and as whom" (Firebase identity) and "what's my EGO profile"
+/// signed in, and as whom" (Firebase identity) and "what's my Inaivu profile"
 /// (backend data) are different concerns.
 class AuthRepository {
   AuthRepository(this._firebaseAuthService);

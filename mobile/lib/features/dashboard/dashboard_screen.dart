@@ -258,24 +258,34 @@ class _BusinessHeader extends ConsumerWidget {
     final business = status is BusinessProfileFound ? status.business : null;
     final name = business?.businessName ?? 'Your business';
 
-    return _Greeting(
-      avatar: GestureDetector(
-        onTap: () => context.go(RoutePaths.businessProfile),
-        child: InitialsAvatar(
-          name: name,
-          imageUrl: business?.profileImageUrl,
-          size: 48,
-          square: true,
-          color: AppColors.accent,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Same shared location as the Find work header (and the guest
+        // header before sign-in) - one detected location, shown at the
+        // top everywhere, never a second independent one for Hire.
+        const DashboardLocationTitle(),
+        const SizedBox(height: 14),
+        _Greeting(
+          avatar: GestureDetector(
+            onTap: () => context.go(RoutePaths.businessProfile),
+            child: InitialsAvatar(
+              name: name,
+              imageUrl: business?.profileImageUrl,
+              size: 48,
+              square: true,
+              color: AppColors.accent,
+            ),
+          ),
+          overline: _greeting(),
+          title: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+          ),
         ),
-      ),
-      overline: _greeting(),
-      title: Text(
-        name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
-      ),
+      ],
     );
   }
 }

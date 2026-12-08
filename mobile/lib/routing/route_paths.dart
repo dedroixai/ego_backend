@@ -72,6 +72,16 @@ abstract final class RoutePaths {
   static const businessApplicationDetail = '/business/applications/:applicationId';
   static String businessApplicationDetailPath(String applicationId) => '/business/applications/$applicationId';
 
+  // Protected - Post-hire lifecycle (payment, check-in, completion).
+  // `applicationId` throughout is the hire's `match_id` - "application" is
+  // the product-facing term used everywhere else in this app.
+  static const checkInPin = '/business/applications/:applicationId/check-in';
+  static String checkInPinPath(String applicationId) => '/business/applications/$applicationId/check-in';
+  // Worker's view of an active (payment_held/in_progress/completed) hire -
+  // PIN entry, then mark-complete.
+  static const activeHire = '/applications/:applicationId/active';
+  static String activeHirePath(String applicationId) => '/applications/$applicationId/active';
+
   /// Every EXACT path that requires a signed-in user - `app_router.dart`'s
   /// redirect logic checks membership in this list, so adding a new
   /// protected route later is a one-line change here, not a new

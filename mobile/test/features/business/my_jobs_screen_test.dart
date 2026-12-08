@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:ego_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -105,6 +105,50 @@ void main() {
     expect(find.text('A closed job'), findsOneWidget);
     expect(find.text('Draft'), findsOneWidget);
     expect(find.text('Closed'), findsOneWidget);
+  });
+
+  testWidgets('15b. Shows Active jobs / New applicants stats, computed from real jobs and applications', (tester) async {
+    final businessApiService = MockBusinessApiService();
+    when(() => businessApiService.getMyProfile()).thenAnswer((_) async => fakeBusinessJson());
+    final jobApiService = fakeEmptyJobApiService();
+    when(() => jobApiService.listMyJobs(limit: any(named: 'limit'), offset: any(named: 'offset'))).thenAnswer(
+      (_) async => [
+        fakeJobJson(id: 'job-open', title: 'Site Electrician', status: 'open'),
+        fakeJobJson(id: 'job-closed', title: 'Old job', status: 'closed'),
+      ],
+    );
+    final applicationApiService = MockApplicationApiService();
+    when(
+      () => applicationApiService.listApplicationsForJob('job-open', limit: any(named: 'limit'), offset: any(named: 'offset')),
+    ).thenAnswer(
+      (_) async => [
+        fakeApplicantJson(matchId: 'm1', jobId: 'job-open', status: 'pending'),
+        fakeApplicantJson(matchId: 'm2', jobId: 'job-open', status: 'pending'),
+      ],
+    );
+    when(
+      () =>
+          applicationApiService.listApplicationsForJob('job-closed', limit: any(named: 'limit'), offset: any(named: 'offset')),
+    ).thenAnswer((_) async => []);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        firebaseAuth: signedInFirebaseAuth().$1,
+        businessApiService: businessApiService,
+        jobApiService: jobApiService,
+        applicationApiService: applicationApiService,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hire workers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Applicants'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active jobs'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget); // one open job - the closed one doesn't count
+    expect(find.text('New applicants'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // both pending applicants on the open job
   });
 
   testWidgets('16. Error state shows retry, never a raw exception', (tester) async {

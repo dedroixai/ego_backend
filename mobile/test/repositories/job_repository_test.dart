@@ -1,6 +1,6 @@
-import 'package:ego_mobile/models/job.dart';
-import 'package:ego_mobile/repositories/job_repository.dart';
-import 'package:ego_mobile/services/api/job_api_service.dart';
+import 'package:inaivu_mobile/models/job.dart';
+import 'package:inaivu_mobile/repositories/job_repository.dart';
+import 'package:inaivu_mobile/services/api/job_api_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 

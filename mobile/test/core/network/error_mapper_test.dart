@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:ego_mobile/core/errors/app_exception.dart';
-import 'package:ego_mobile/core/network/error_mapper.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/core/network/error_mapper.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 DioException _exception({required DioExceptionType type, int? statusCode, Object? data}) {

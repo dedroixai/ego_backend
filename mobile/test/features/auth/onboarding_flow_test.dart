@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:ego_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

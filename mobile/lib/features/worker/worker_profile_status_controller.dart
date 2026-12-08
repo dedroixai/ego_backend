@@ -62,7 +62,7 @@ class WorkerProfileStatusController extends AsyncNotifier<WorkerProfileStatus> {
     // onboarding-flow test where `WorkerProfileScreen`, reached
     // immediately after sign-in, never progressed past its own internal
     // loading state. Mirrors the already-correct pattern
-    // `CurrentEgoUserController._syncWithAuthState` established.
+    // `CurrentInaivuUserController._syncWithAuthState` established.
     ref.listen(authStateProvider, (previous, next) {
       if (previous?.status == next.status) return;
       if (next.isAuthenticated) {

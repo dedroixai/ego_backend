@@ -9,11 +9,22 @@ enforced by the Pydantic schema and a DB CHECK constraint - not re-checked
 here.
 
 No payment-processing/commission logic here at all (explicitly out of
-scope - "do not implement... Payments"). This service only records a
-withdrawal *request*; nothing here moves money or decides payout amounts.
+scope - "do not implement... Payments"). `request_withdrawal` only records
+a withdrawal *request*; it moves no money and decides no payout amount.
 
 `status` has no defined default anywhere (same undefined-enum situation as
-JobService) - required, caller-supplied, not guessed.
+JobService) - required, caller-supplied for `request_withdrawal`. For the
+system-recorded path below, the vocabulary is
+`{"queued", "processing", "paid", "failed"}` - see `record_payout`.
+
+`record_payout` (post-hire lifecycle task, new) is the other, system-only
+half: called exclusively by `PaymentService.release_escrow` the instant a
+hire's escrow is released, so the worker has a payout-history row to look
+at (`match_id` set, distinguishing it from a `request_withdrawal` row,
+which always has `match_id` null). Still records only - see
+app/services/payment_service.py's `release_escrow` docstring for exactly
+what "released" means today (a ledger status, not yet an automatic bank
+transfer, pending Razorpay Route being enabled on the account).
 """
 
 import uuid
@@ -56,3 +67,15 @@ class WithdrawalService(BaseService):
             await self._rollback_and_raise(exc)
         await self._commit()
         return withdrawal
+
+    async def record_payout(self, worker_id: uuid.UUID, match_id: uuid.UUID, *, amount: Decimal) -> Withdrawal:
+        """Internal use only - no requester check, no human caller. See
+        module docstring."""
+        try:
+            payout = await self._withdrawals.create(
+                worker_id=worker_id, match_id=match_id, amount=amount, status="queued"
+            )
+        except RepositoryError as exc:
+            await self._rollback_and_raise(exc)
+        await self._commit()
+        return payout

@@ -1,24 +1,24 @@
 import 'dart:typed_data';
 
-import 'package:ego_mobile/core/config/app_config.dart';
-import 'package:ego_mobile/core/providers.dart';
-import 'package:ego_mobile/core/theme/app_theme.dart';
-import 'package:ego_mobile/routing/app_router.dart';
-import 'package:ego_mobile/services/api/application_api_service.dart';
-import 'package:ego_mobile/services/api/business_api_service.dart';
-import 'package:ego_mobile/services/api/job_api_service.dart';
-import 'package:ego_mobile/features/dashboard/splash_screen.dart';
-import 'package:ego_mobile/features/notifications/notification_registration_controller.dart';
-import 'package:ego_mobile/features/notifications/push_notification_listener.dart';
-import 'package:ego_mobile/services/api/device_token_api_service.dart';
-import 'package:ego_mobile/services/api/job_category_api_service.dart';
-import 'package:ego_mobile/services/api/message_api_service.dart';
-import 'package:ego_mobile/services/api/notification_api_service.dart';
-import 'package:ego_mobile/services/api/user_api_service.dart';
-import 'package:ego_mobile/services/api/worker_api_service.dart';
-import 'package:ego_mobile/services/location/location_service.dart';
-import 'package:ego_mobile/services/notifications/notification_service.dart';
-import 'package:ego_mobile/services/storage/storage_service.dart';
+import 'package:inaivu_mobile/core/config/app_config.dart';
+import 'package:inaivu_mobile/core/providers.dart';
+import 'package:inaivu_mobile/core/theme/app_theme.dart';
+import 'package:inaivu_mobile/routing/app_router.dart';
+import 'package:inaivu_mobile/services/api/application_api_service.dart';
+import 'package:inaivu_mobile/services/api/business_api_service.dart';
+import 'package:inaivu_mobile/services/api/job_api_service.dart';
+import 'package:inaivu_mobile/features/dashboard/splash_screen.dart';
+import 'package:inaivu_mobile/features/notifications/notification_registration_controller.dart';
+import 'package:inaivu_mobile/features/notifications/push_notification_listener.dart';
+import 'package:inaivu_mobile/services/api/device_token_api_service.dart';
+import 'package:inaivu_mobile/services/api/job_category_api_service.dart';
+import 'package:inaivu_mobile/services/api/message_api_service.dart';
+import 'package:inaivu_mobile/services/api/notification_api_service.dart';
+import 'package:inaivu_mobile/services/api/user_api_service.dart';
+import 'package:inaivu_mobile/services/api/worker_api_service.dart';
+import 'package:inaivu_mobile/services/location/location_service.dart';
+import 'package:inaivu_mobile/services/notifications/notification_service.dart';
+import 'package:inaivu_mobile/services/storage/storage_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -94,7 +94,7 @@ MockLocationService fakeLocationService() {
 /// 21) - same reasoning as `MockStorageService` below: `NotificationService`
 /// wraps `FirebaseMessaging`, which has no usable fake in a `flutter
 /// test` environment (no real platform channel). CRITICAL that this is
-/// always overridden with a safe default (see `buildTestApp`) - `EgoApp`
+/// always overridden with a safe default (see `buildTestApp`) - `InaivuApp`
 /// (`main.dart`) unconditionally watches
 /// `notificationRegistrationControllerProvider` at the app root, so
 /// EVERY widget test that renders `TestApp` activates it, not just tests
@@ -349,11 +349,11 @@ Widget buildTestApp({
 
 final _testScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
-/// Mirrors `main.dart`'s real `EgoApp` structure exactly (Task 21) - it
+/// Mirrors `main.dart`'s real `InaivuApp` structure exactly (Task 21) - it
 /// must, since `NotificationRegistrationController`/`PushNotificationListener`
 /// are wired at the APP ROOT, not inside any screen. A `TestApp` that
 /// didn't replicate this would silently never exercise either one, no
-/// matter what a test asserts - this is what `EgoApp` itself looks like,
+/// matter what a test asserts - this is what `InaivuApp` itself looks like,
 /// duplicated here only because widget tests render `TestApp`, not the
 /// real `main.dart` entrypoint.
 class TestApp extends ConsumerWidget {

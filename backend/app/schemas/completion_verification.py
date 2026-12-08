@@ -2,32 +2,30 @@
 
 Source: app/models/completion_verification.py, docs/database-design.md Section 1.12.
 
-No `CompletionVerificationCreate` - this record is created as part of the
-job lifecycle (mandatory 1:1 with JOB), not as a standalone client-initiated
-resource.
-
-`CompletionVerificationUpdate` models the worker/hiring-party confirmation
-action (`confirmCompletion()`/`markJobComplete()` in the class diagram).
+No `CompletionVerificationCreate`/`Update` - the row is auto-provisioned by
+`CheckInService.verify_pin` (not a standalone client-initiated resource),
+and the confirm action takes no body at all: which boolean flips is
+determined server-side from the caller's role (hiring party vs. assigned
+worker), never client-supplied - see
+`CompletionVerificationService.confirm_completion`.
 
 `qr_code` functions as a verification secret and is excluded from the
 general `CompletionVerificationResponse` (Step 4/5: don't expose sensitive
 fields unnecessarily). `CompletionVerificationInternal` is the
 backend-only variant that includes it.
+
+`job_id` -> `match_id` (post-hire lifecycle task): mirrors the model's
+re-key to `job_matches.match_id` - see the model's docstring.
 """
 
 import uuid
 
-from app.schemas.base import ORMModel, RequestModel
-
-
-class CompletionVerificationUpdate(RequestModel):
-    worker_confirmed: bool | None = None
-    hiring_party_confirmed: bool | None = None
+from app.schemas.base import ORMModel
 
 
 class CompletionVerificationResponse(ORMModel):
     verification_id: uuid.UUID
-    job_id: uuid.UUID
+    match_id: uuid.UUID
     method: str
     worker_confirmed: bool
     hiring_party_confirmed: bool

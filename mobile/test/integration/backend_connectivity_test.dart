@@ -3,7 +3,7 @@
 // FastAPI instance over actual HTTP, not a mock. Mirrors exactly how the
 // backend's own test suite skips gracefully when its disposable database
 // isn't available (backend/tests/conftest.py) rather than failing the
-// whole suite - this file does the same via `EGO_API_BASE_URL`, so
+// whole suite - this file does the same via `INAIVU_API_BASE_URL`, so
 // `flutter test` still passes in an environment with no backend running
 // (e.g. a fresh checkout, CI with no Postgres/uvicorn set up).
 //
@@ -11,25 +11,25 @@
 // docs/mvp-backend-audit.md's audit did (disposable local Postgres +
 // `alembic upgrade head` + `uvicorn app.main:app --port 8099`), then run:
 //
-//   EGO_API_BASE_URL=http://127.0.0.1:8099 flutter test test/integration/backend_connectivity_test.dart
+//   INAIVU_API_BASE_URL=http://127.0.0.1:8099 flutter test test/integration/backend_connectivity_test.dart
 //
 // See docs/flutter-development.md's "Verifying backend connectivity"
 // section for the full recipe and expected output.
 import 'dart:io';
 
-import 'package:ego_mobile/core/config/app_config.dart';
-import 'package:ego_mobile/core/errors/app_exception.dart';
-import 'package:ego_mobile/core/network/api_client.dart';
-import 'package:ego_mobile/core/network/auth_interceptor.dart';
-import 'package:ego_mobile/repositories/application_repository.dart';
-import 'package:ego_mobile/repositories/job_category_repository.dart';
-import 'package:ego_mobile/repositories/job_repository.dart';
-import 'package:ego_mobile/repositories/user_repository.dart';
-import 'package:ego_mobile/services/api/application_api_service.dart';
-import 'package:ego_mobile/services/api/job_api_service.dart';
-import 'package:ego_mobile/services/api/job_category_api_service.dart';
-import 'package:ego_mobile/services/api/user_api_service.dart';
-import 'package:ego_mobile/services/auth/token_provider.dart';
+import 'package:inaivu_mobile/core/config/app_config.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/core/network/api_client.dart';
+import 'package:inaivu_mobile/core/network/auth_interceptor.dart';
+import 'package:inaivu_mobile/repositories/application_repository.dart';
+import 'package:inaivu_mobile/repositories/job_category_repository.dart';
+import 'package:inaivu_mobile/repositories/job_repository.dart';
+import 'package:inaivu_mobile/repositories/user_repository.dart';
+import 'package:inaivu_mobile/services/api/application_api_service.dart';
+import 'package:inaivu_mobile/services/api/job_api_service.dart';
+import 'package:inaivu_mobile/services/api/job_category_api_service.dart';
+import 'package:inaivu_mobile/services/api/user_api_service.dart';
+import 'package:inaivu_mobile/services/auth/token_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _NoOpTokenProvider implements TokenProvider {
@@ -43,12 +43,12 @@ class _FakeTokenProvider implements TokenProvider {
 }
 
 void main() {
-  final baseUrl = Platform.environment['EGO_API_BASE_URL'];
+  final baseUrl = Platform.environment['INAIVU_API_BASE_URL'];
 
   group('Live backend connectivity (Step 13 items 4, 6, 7)', () {
     test('a real public GET reaches a real running FastAPI backend with no auth', () async {
       if (baseUrl == null) {
-        markTestSkipped('EGO_API_BASE_URL not set - see docs/flutter-development.md');
+        markTestSkipped('INAIVU_API_BASE_URL not set - see docs/flutter-development.md');
         return;
       }
 
@@ -63,7 +63,7 @@ void main() {
 
     test('a real protected GET with an invalid token gets a clean UnauthorizedException, not a raw error', () async {
       if (baseUrl == null) {
-        markTestSkipped('EGO_API_BASE_URL not set - see docs/flutter-development.md');
+        markTestSkipped('INAIVU_API_BASE_URL not set - see docs/flutter-development.md');
         return;
       }
 
@@ -77,7 +77,7 @@ void main() {
     // real running FastAPI instance, not just mocks or backend pytest.
     test('a real public GET reaches the new GET /job-categories route with no auth', () async {
       if (baseUrl == null) {
-        markTestSkipped('EGO_API_BASE_URL not set - see docs/flutter-development.md');
+        markTestSkipped('INAIVU_API_BASE_URL not set - see docs/flutter-development.md');
         return;
       }
 
@@ -90,7 +90,7 @@ void main() {
 
     test('the new GET /jobs/me route requires authentication (never silently public)', () async {
       if (baseUrl == null) {
-        markTestSkipped('EGO_API_BASE_URL not set - see docs/flutter-development.md');
+        markTestSkipped('INAIVU_API_BASE_URL not set - see docs/flutter-development.md');
         return;
       }
 
@@ -111,7 +111,7 @@ void main() {
     // registration mistake).
     test('GET /jobs/{id}/applications requires authentication', () async {
       if (baseUrl == null) {
-        markTestSkipped('EGO_API_BASE_URL not set - see docs/flutter-development.md');
+        markTestSkipped('INAIVU_API_BASE_URL not set - see docs/flutter-development.md');
         return;
       }
 
@@ -128,7 +128,7 @@ void main() {
 
     test('GET /applications/{id} requires authentication', () async {
       if (baseUrl == null) {
-        markTestSkipped('EGO_API_BASE_URL not set - see docs/flutter-development.md');
+        markTestSkipped('INAIVU_API_BASE_URL not set - see docs/flutter-development.md');
         return;
       }
 
@@ -143,7 +143,7 @@ void main() {
 
     test('PATCH /applications/{id} (Accept/Reject) requires authentication', () async {
       if (baseUrl == null) {
-        markTestSkipped('EGO_API_BASE_URL not set - see docs/flutter-development.md');
+        markTestSkipped('INAIVU_API_BASE_URL not set - see docs/flutter-development.md');
         return;
       }
 

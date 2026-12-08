@@ -3,7 +3,7 @@ for the authenticated user.
 
     Route -> Pydantic Schema -> DeviceTokenService -> DeviceTokenRepository -> SQLAlchemy -> Supabase
 
-Uses `get_current_user` (any authenticated EGO user, not
+Uses `get_current_user` (any authenticated Inaivu user, not
 `get_current_worker`/`get_current_business`) - registering a device for
 push notifications isn't Worker/Business-specific, matching
 `users.py`'s `GET/PATCH /users/me` treatment.

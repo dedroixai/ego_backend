@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:ego_mobile/core/errors/storage_exception.dart';
-import 'package:ego_mobile/services/storage/storage_service.dart';
+import 'package:inaivu_mobile/core/errors/storage_exception.dart';
+import 'package:inaivu_mobile/services/storage/storage_service.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';

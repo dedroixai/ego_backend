@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
-import '../../models/application.dart';
 import '../../models/job.dart';
 import '../../routing/route_paths.dart';
 import '../../widgets/cards/business_job_card.dart';
@@ -15,6 +14,7 @@ import '../../widgets/feedback/empty_state.dart';
 import '../../widgets/feedback/error_state.dart';
 import '../../widgets/feedback/loading_indicator.dart';
 import '../../widgets/inaivu/inaivu_kit.dart';
+import '../applications/application_card.dart';
 import '../applications/apply_button.dart';
 import '../applications/my_applications_controller.dart';
 import 'job_details_controller.dart';
@@ -72,7 +72,7 @@ class _JobDetailsContent extends ConsumerWidget {
     final categoryName = categoryNameFor(ref, job.categoryId);
     final isSignedIn = ref.watch(authStateProvider).isAuthenticated;
     final applications = isSignedIn ? ref.watch(myApplicationsProvider).value : null;
-    final hired = applications?.any((a) => a.jobId == job.jobId && a.status == ApplicationStatus.accepted) ?? false;
+    final hired = applications?.any((a) => a.jobId == job.jobId && isActiveHire(a.status)) ?? false;
 
     return Column(
       children: [
@@ -173,7 +173,7 @@ class _Hero extends StatelessWidget {
       child: Container(
         height: 270 + topInset,
         width: double.infinity,
-        color: const Color(0xFF4A4847),
+        color: AppColors.inkSoft,
         child: Stack(
           fit: StackFit.expand,
           children: [

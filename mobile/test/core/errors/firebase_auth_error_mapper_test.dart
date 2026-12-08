@@ -1,5 +1,5 @@
-import 'package:ego_mobile/core/errors/app_exception.dart';
-import 'package:ego_mobile/core/errors/firebase_auth_error_mapper.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/core/errors/firebase_auth_error_mapper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 

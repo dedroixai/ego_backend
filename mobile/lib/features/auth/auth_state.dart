@@ -2,9 +2,9 @@ import 'package:equatable/equatable.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 /// The three states Step 4 asks for. Deliberately just three - no
-/// "authenticated but EGO profile pending" fourth state here, because
+/// "authenticated but Inaivu profile pending" fourth state here, because
 /// this is specifically Firebase identity state ("is someone signed
-/// in"), not "has their EGO profile finished loading" - that's a
+/// in"), not "has their Inaivu profile finished loading" - that's a
 /// separate, later concern (see `UserRepository`/whatever future
 /// controller calls `GET /api/v1/users/me` after this becomes
 /// `authenticated` - Step 6). Conflating the two would mean a slow or
@@ -41,7 +41,7 @@ class AuthState extends Equatable {
 
   /// Only non-null when [status] is [AuthStatus.authenticated]. The raw
   /// Firebase user - exposed for the rare case a widget needs e.g.
-  /// `firebaseUser.phoneNumber` for display; nothing here is EGO
+  /// `firebaseUser.phoneNumber` for display; nothing here is Inaivu
   /// application data (that's `UserRepository`'s `User` model, a
   /// different type).
   final firebase_auth.User? firebaseUser;

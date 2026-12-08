@@ -36,6 +36,22 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
   };
 }
 
+/// The splash stays up for at least this long from app launch, on
+/// purpose - a deliberate branded moment, not just "whatever's fastest".
+/// Firebase reporting its auth state in well under this (common on a warm
+/// cache) must never make the splash flash by for a fraction of a
+/// second; real slowness beyond this is still handled by [InaivuApp] waiting
+/// on both this AND [authStateProvider].
+const _minimumSplashDuration = Duration(seconds: 5);
+
+/// Resolves to `true` once [_minimumSplashDuration] has elapsed since the
+/// provider was first read (app launch) - computed once per app run, same
+/// as any other root-level provider.
+final _minimumSplashElapsedProvider = FutureProvider<bool>((ref) async {
+  await Future<void>.delayed(_minimumSplashDuration);
+  return true;
+});
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -60,11 +76,11 @@ Future<void> main() async {
     );
   }
 
-  runApp(ProviderScope(overrides: [appConfigProvider.overrideWithValue(config)], child: const EgoApp()));
+  runApp(ProviderScope(overrides: [appConfigProvider.overrideWithValue(config)], child: const InaivuApp()));
 }
 
-class EgoApp extends ConsumerWidget {
-  const EgoApp({super.key});
+class InaivuApp extends ConsumerWidget {
+  const InaivuApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,6 +91,8 @@ class EgoApp extends ConsumerWidget {
     // screen happens to be showing.
     ref.watch(notificationRegistrationControllerProvider);
     final isInitializing = ref.watch(authStateProvider).isInitializing;
+    final minimumSplashElapsed = ref.watch(_minimumSplashElapsedProvider).value ?? false;
+    final showSplash = isInitializing || !minimumSplashElapsed;
 
     return MaterialApp.router(
       title: 'Inaivu',
@@ -84,8 +102,9 @@ class EgoApp extends ConsumerWidget {
       routerConfig: router,
       scaffoldMessengerKey: scaffoldMessengerKey,
       builder: (context, child) {
-        // The splash screen replaces the routed page for the brief
-        // window before Firebase reports a definitive sign-in state -
+        // The splash screen replaces the routed page until BOTH Firebase
+        // has reported a definitive sign-in state AND
+        // `_minimumSplashDuration` has elapsed (see `showSplash` above) -
         // see SplashScreen's doc comment. Still wrapped in
         // PushNotificationListener/the real MaterialApp (theming,
         // Directionality) rather than a separate app shell.
@@ -105,7 +124,7 @@ class EgoApp extends ConsumerWidget {
               opacity: animation,
               child: ScaleTransition(scale: Tween(begin: 0.98, end: 1.0).animate(animation), child: widget),
             ),
-            child: isInitializing
+            child: showSplash
                 ? const SplashScreen(key: ValueKey('splash'))
                 : KeyedSubtree(key: const ValueKey('app'), child: child!),
           ),

@@ -469,7 +469,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             onTap: isSubmitting ? null : () => setState(() => _step = 1),
             child: Row(
               children: [
-                LetterTile(text: _titleController.text),
+                TradeTile(label: _category?.name ?? _titleController.text),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

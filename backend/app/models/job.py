@@ -12,6 +12,23 @@ Storage download URL, never the image binary itself. Single image, not a
 list: matches the scope actually requested and keeps the write path
 identical to the existing profile-image upload flow (one file in, one URL
 out) rather than inventing a multi-image gallery feature nothing asked for.
+
+`scheduled_start_at`/`scheduled_end_at` (post-hire lifecycle task): new,
+undiagrammed fields for the shift time a hired worker checks in for and
+the "starts in HH:MM:SS" countdown is computed from. One pair per job
+posting (shared across every accepted worker on a multi-opening job), not
+per `JobMatch` - a job posting describes one shift with N openings, not N
+independently-scheduled shifts. Both nullable: an already-existing job
+posted before this field existed has no shift time, and the countdown/
+no-show-grace logic downstream treats a null `scheduled_start_at` as
+"not yet scheduled" rather than erroring.
+
+`payment`/`completion_verification` relationships REMOVED from this model
+(post-hire lifecycle task): both were re-keyed from `job_id` to
+`job_matches.match_id` so a job with multiple simultaneous accepted
+workers can pay/verify each hire independently - see their own model
+docstrings. Reach them via `job.matches[i].payment`/`.completion_verification`
+now, not `job.payment`/`job.completion_verification`.
 """
 
 import uuid
@@ -27,12 +44,10 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.business import HiringParty
-    from app.models.completion_verification import CompletionVerification
     from app.models.dispute import Dispute
     from app.models.job_category import JobCategory
     from app.models.job_match import JobMatch
     from app.models.message import Message
-    from app.models.payment import Payment
     from app.models.rating import Rating
 
 
@@ -54,16 +69,14 @@ class Job(Base):
     status: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     location: Mapped[str] = mapped_column(Text, nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    scheduled_start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scheduled_end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     hiring_party: Mapped["HiringParty"] = relationship(back_populates="jobs")
     category: Mapped["JobCategory"] = relationship(back_populates="jobs")
     matches: Mapped[list["JobMatch"]] = relationship(back_populates="job")
     messages: Mapped[list["Message"]] = relationship(back_populates="job")
-    payment: Mapped["Payment | None"] = relationship(back_populates="job", uselist=False)
-    completion_verification: Mapped["CompletionVerification | None"] = relationship(
-        back_populates="job", uselist=False
-    )
     ratings: Mapped[list["Rating"]] = relationship(back_populates="job")
     dispute: Mapped["Dispute | None"] = relationship(back_populates="job", uselist=False)
 

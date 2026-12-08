@@ -1,4 +1,4 @@
-import 'package:ego_mobile/core/errors/app_exception.dart';
+import 'package:inaivu_mobile/core/errors/app_exception.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 

@@ -9,6 +9,12 @@ abstract final class ApplicationStatus {
   static const accepted = 'accepted';
   static const rejected = 'rejected';
   static const withdrawn = 'withdrawn';
+
+  // Post-hire lifecycle (system-only on the backend - reached via payment
+  // capture/check-in/dual-confirmation, never a client-chosen value):
+  static const paymentHeld = 'payment_held';
+  static const inProgress = 'in_progress';
+  static const completed = 'completed';
 }
 
 /// Mirrors `JobMatchResponse` (backend/app/schemas/job_match.py). Named

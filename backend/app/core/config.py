@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     )
 
     # Application
-    APP_NAME: str = "EGO Marketplace API"
+    APP_NAME: str = "Inaivu Marketplace API"
     ENV: str = "development"
     DEBUG: bool = False
     API_V1_PREFIX: str = "/api/v1"
@@ -70,6 +70,25 @@ class Settings(BaseSettings):
     #     JSON file (for local development).
     FIREBASE_CREDENTIALS_JSON: str | None = None
     FIREBASE_CREDENTIALS_FILE: str | None = None
+
+    # --- Razorpay (post-hire payment/escrow integration) ---
+    # Test-mode key id/secret from the Razorpay dashboard - never commit
+    # them (see .gitignore); set in the environment the same way
+    # FIREBASE_CREDENTIALS_JSON is. Both optional so the app still starts
+    # (e.g. for tests, or before payments are configured) without them -
+    # anything that actually needs Razorpay raises a clear error at call
+    # time instead (see app/integrations/razorpay_client.py).
+    RAZORPAY_KEY_ID: str | None = None
+    RAZORPAY_KEY_SECRET: str | None = None
+    # Set once a webhook endpoint is registered in the Razorpay dashboard -
+    # without it, inbound webhooks are rejected (signature can't be
+    # verified), not silently trusted.
+    RAZORPAY_WEBHOOK_SECRET: str | None = None
+    # Flat percentage of the job budget kept as a platform fee at capture
+    # time. No percentage is defined anywhere in the product docs yet -
+    # "0" is the deliberate MVP default (the worker receives the full
+    # amount), not a guess at a real business number.
+    RAZORPAY_PLATFORM_FEE_PERCENT: str = "0"
 
     @property
     def cors_origins(self) -> list[str]:
